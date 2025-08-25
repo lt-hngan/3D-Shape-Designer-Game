@@ -1,0 +1,3595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>Interior Designer Adventure</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;500;600;700;800&display=swap&subset=vietnamese" rel="stylesheet">
+  <style>
+    :root{
+      --orange:#FFA500; --yellow:#FFD700; --green:#2E8B57; --blue:#4A90E2;
+      --light-gray:#f0f0f0; --dark-gray:#333; --text-light:#fff; --text-dark:#333;
+      --correct:#28a745; --incorrect:#dc3545;
+    }
+
+    html, body{
+      margin:0; padding:0; height:100%;
+      background:#e9f0f7;
+      overscroll-behavior:none;
+    }
+
+    /* khung game phủ toàn màn hình, xử lý thanh địa chỉ co giãn trên mobile */
+    .game-root{
+      position:relative;
+      width:100%;
+      min-height:100svh;   /* chuẩn mới cho viewport động */
+      min-height:100dvh;   /* fallback */
+      padding-top: env(safe-area-inset-top, 0);
+      padding-bottom: env(safe-area-inset-bottom, 0);
+      overflow:hidden;     /* tránh xuất hiện viền do tràn */
+      font-family:"Nunito", system-ui, sans-serif;
+    }
+
+    /* mỗi màn hình phủ trọn khung game */
+    .screen{
+      position:absolute; inset:0;
+      display:none; flex-direction:column;
+      box-sizing:border-box;
+      width:100%; height:100%;
+    }
+    .screen.active{ display:flex; }
+
+    /* Map A */
+    #screen-A{
+      background:url('assets/images/map_bg.png') no-repeat center center;
+      background-size:cover;
+    }
+
+    /* Nếu muốn “đóng khung” 9:16 cho một vùng con cụ thể */
+    .game-stage{
+      aspect-ratio:9/16;
+      width:100%;
+      max-width:480px;      /* tuỳ bạn */
+      margin:0 auto;
+      /* hoặc để lấp đầy theo chiều dọc:
+         height:min(100svh,100dvh); width:auto; */
+    }
+/* Scroll hint arrow */
+.scroll-hint {
+  position: absolute;
+  bottom: 80px;           /* khoảng cách từ đáy container, chỉnh tuỳ layout */
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 28px;        /* kích thước mũi tên */
+  color: #888;            /* màu xám nhạt */
+  animation: bounce 1.5s infinite;
+  pointer-events: none;   /* để không che nút bấm */
+  z-index: 50;            /* nổi trên nội dung */
+}
+
+@keyframes bounce {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, 10px); }
+}
+
+        .screen {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            display: none;
+            flex-direction: column;
+            box-sizing: border-box;
+        }
+
+        .screen.active {
+            display: flex;
+        }
+
+        /* --- Screen A: Map --- */
+        /* Map background dùng ảnh local */
+#screen-A {
+  background: url('assets/images/map_bg.png') no-repeat center center;
+  background-size: cover;
+}
+
+
+        #map-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background-color: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(5px);
+            border-bottom: 1px solid #ddd;
+            z-index: 10;
+        }
+
+        .header-info {
+            display: flex;
+            align-items: center;
+            font-weight: 600;
+            font-size: 16px;
+        }
+        .header-info img { width: 24px; margin-right: 8px; }
+        #rank-display { font-size: 18px; font-weight: 700; color: var(--blue); }
+
+        /* Map không cho cuộn tay */
+#map-content { 
+  flex-grow: 1;
+  overflow: auto;                     /* ✅ cho phép cuộn */
+  -webkit-overflow-scrolling: touch;  /* mượt trên iOS */
+  position: relative;
+  padding: 20px;
+}
+#goto-current-btn{
+  position: absolute;   /* nằm trong screen-A */
+  right: 16px;
+  bottom: 90px;         /* tránh đè lên footer Start */
+  z-index: 30;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 999px;
+  font-weight: 700;
+  background: #4A90E2;
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(0,0,0,.2);
+  cursor: pointer;
+}
+#goto-current-btn:active { transform: translateY(1px); }
+
+/* Path container cao hơn nội dung, nhưng sẽ được translate để "căn giữa" stage */
+.path-container {
+  position: relative;
+  width: 100%;
+  height: 2200px;           /* giữ nguyên hoặc bạn tinh chỉnh */
+}
+
+/* Conversation: hiển thị 1 khung, không cuộn */
+#conversation-area {
+  flex-grow: 1;
+  overflow: auto;         /* trước là auto */
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  justify-content: flex-start;
+}
+
+
+        #map-footer {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 20px;
+            background: linear-gradient(to top, rgba(255,255,255,1), rgba(255,255,255,0));
+            z-index: 20;
+        }
+        
+
+        #map-start-btn {
+            width: 100%;
+            padding: 15px;
+            font-size: 20px;
+            font-weight: 700;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            color: white;
+            background-color: var(--correct);
+            box-shadow: 0 4px 15px rgba(40, 167, 69, 0.4);
+            transition: opacity 0.3s, transform 0.3s;
+        }
+        #map-start-btn:disabled {
+            background-color: #9E9E9E;
+            opacity: 0.7;
+            cursor: not-allowed;
+            transform: scale(0.95);
+        }
+
+
+        .path-container {
+            position: relative;
+            width: 100%;
+            height: 2200px; /* Long path to scroll */
+        }
+        .path-container::after {
+  content: "";
+  display: block;
+  height: 50vh;  /* hoặc 300px tuỳ ý, chính là khoảng trắng đệm */
+}
+
+.path-padding {
+  height: 600px;   /* chiều cao đệm thêm */
+}
+        .path-line{
+  position:absolute;
+  left:50%;
+  top:0; bottom:0;
+  width:10px;
+  transform:translateX(-50%);
+  z-index:1; /* thấp hơn title */
+  /* chuỗi chấm tròn màu xám nhạt, lặp theo trục Y */
+  background:
+    radial-gradient(circle, #d4d4d4 0 4px, transparent 5px)
+    center top / 10px 28px repeat-y;
+  background-color: transparent;
+}
+
+
+        .section-title {
+            text-align: center;
+            font-weight: 700;
+            font-size: 18px;
+            padding: 10px;
+            border-radius: 10px;
+            margin-bottom: 40px;
+            color: var(--text-light);
+		z-index: 5;
+        }
+        .title-orange { background-color: var(--orange); }
+        .title-yellow { background-color: var(--yellow); color: var(--text-dark); }
+        .title-green { background-color: var(--green); }
+
+        /* có thể giữ lại để không ảnh hưởng layout chung */
+.stop-point {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60px; height: 60px;
+  display: flex; justify-content: center; align-items: center;
+  z-index: 7;
+  border: none; border-radius: 0; box-shadow: none; /* không cần vòng tròn nữa */
+}
+.stop-point .star-icon { width: 30px; height: 30px; }
+
+
+
+        .treasure-chest {
+            position: absolute;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 70px;
+            height: 70px;
+        }
+:root {
+  --char-scale: 1.5;
+  --client-scale: 2.5;
+
+  /* khoảng cách từ LINE đến CLIENT (khác nhau cho 2 phía) */
+  --offset-right: 30px;   /* stage ở bên phải */
+  --offset-left: 150px;   /* stage ở bên trái → kéo xa line hơn chút */
+
+  /* khoảng cách giữa client và house (làm house “sát” client) */
+  --pair-gap: 1px;
+}
+
+#designer-char{
+  position:absolute;
+  width:50px; height:75px;
+  transition: top 1.5s ease-in-out;
+  z-index:8;
+  transform-origin: bottom center;
+  transform: scale(var(--char-scale));
+}
+/* ===== Cụm client + product: xếp theo CỘT ===== */
+.stage-info{
+  position: absolute;
+  display: flex;
+  flex-direction: column;   /* <-- đổi từ row thành column */
+  align-items: center;      /* căn giữa theo trục ngang */
+  gap: 6px;                 /* khoảng cách client ↕ product (tuỳ chỉnh) */
+  left: 50%;
+  transform: translateY(-50%);
+}
+
+/* Vị trí cả cụm so với đường line (giữ như bạn đang dùng) */
+.stage-info.side-right{
+  transform: translate(var(--offset-right), -50%);
+}
+
+.stage-info.side-left{
+  transform: translate(calc(-1 * var(--offset-left)), -50%);
+}
+
+/* Ảnh */
+.stage-info .client-char  { width:100px; height:100px; object-fit:contain; }
+.stage-info .product-icon { width:100px; height:100px; object-fit:contain; }
+
+/* Product nằm DƯỚI và hơi chếch trái/phải */
+.product-icon{
+  position: relative;
+  top: auto;                /* bỏ đẩy top cũ */
+  margin-top: 8px;          /* khoảng cách dưới client */
+  transform: none;          /* reset mặc định */
+}
+
+.stage-info.side-right .product-icon { transform: translateX(20px); }  /* lệch phải */
+.stage-info.side-left  .product-icon { transform: translateX(-20px); } /* lệch trái */
+
+/* Kích thước ảnh */
+.stage-info .client-char  { width:100px; height:100px; object-fit:contain; }
+.stage-info .product-icon { width:100px; height:100px; object-fit:contain; }
+
+        /* --- Screen B: Conversation --- */
+        #screen-B {
+            padding: 15px;
+            background-color: #eef5fd;
+        }
+        
+        #progress-bar-container {
+            width: 100%;
+            height: 15px;
+            background-color: #d8d8d8;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 15px;
+            position: sticky;
+            z-index: 5;
+            top: 0;
+        }
+        #progress-bar {
+            width: 0%;
+            height: 100%;
+            background-color: var(--yellow);
+            border-radius: 10px;
+            transition: width 0.5s ease;
+        }
+
+        #conversation-area {
+            flex-grow: 1;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            justify-content: flex-start; /* Aligns content to the top */
+        }
+        
+        .dialogue-wrapper {
+            display: flex;
+            flex-direction: column;
+            max-width: 85%;
+        }
+        .dialogue-wrapper.designer { align-self: flex-end; align-items: flex-end; }
+        .dialogue-wrapper.client { align-self: flex-start; align-items: flex-start; }
+        
+        .speaker-name {
+            font-size: 14px;
+            font-weight: 600;
+            color: #555;
+            margin-bottom: 4px;
+        }
+       /* 1 row: avatar + bubble */
+.speech-row{
+  display:flex; gap:12px; margin:14px 0; align-items:flex-end;
+}
+.speech-row.client{ justify-content:flex-start; }
+.speech-row.designer{ justify-content:flex-end; }
+
+/* avatar tròn cố định */
+.speech-avatar{
+  width:56px; height:56px; flex:0 0 56px; border-radius:50%;
+  overflow:hidden; box-shadow:0 2px 6px rgba(0,0,0,.12);
+}
+.speech-avatar img{ width:100%; height:100%; object-fit:cover; display:block; }
+        .speech-bubble {
+            padding: 12px 18px;
+            border-radius: 20px;
+            position: relative;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            max-width: 70%;
+        }
+        .speech-bubble.designer { background-color: var(--blue); color: white; border-bottom-right-radius: 5px; }
+        .speech-bubble.client { background-color: white; color: var(--text-dark); border-bottom-left-radius: 5px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        
+        .speech-bubble .text-content span {
+            cursor: pointer;
+        }
+        .speech-bubble .text-content span:hover {
+            background-color: rgba(0,0,0,0.1);
+        }
+        
+        .dialogue-line { display: flex; align-items: flex-end; gap: 10px; }
+.dialogue-wrapper.designer .dialogue-line { flex-direction: row-reverse; } /* avatar bên phải */
+.dialogue-avatar {
+  width: 50px; height: 50px; border-radius: 50%;
+  object-fit: cover;
+}
+
+        .speaker-icon{
+  width: 20px;
+  height: 20px;
+  cursor: pointer;
+  /* inline với chữ: */
+  position: static;          /* bỏ absolute */
+  display: inline-block;
+  vertical-align: text-bottom;
+  margin-right: 8px;
+}
+
+/* Icon trên bong bóng Designer (nền xanh) đổi sang trắng */
+.speech-bubble.designer .speaker-icon { filter: invert(100%); }
+
+        .client .speaker-icon { filter: none; }
+        #dialogue-extra-media{
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding: 10px 0 0;
+}
+.dialogue-media-card img {
+  max-width: 200px;
+  max-height: 200px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+}
+.dialogue-media-card img{
+  display:block;
+  width:100%;
+  height:auto;
+  object-fit:contain;
+}
+.dialogue-media-caption{
+  padding:10px 14px;
+  font-size:14px;
+  color:#555;
+}
+
+        #question-area {
+            padding: 15px;
+            background-color: white;
+            border-radius: 15px;
+            margin-top: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .question-image {
+  max-width: 200px;
+  max-height: 200px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  margin: 8px auto;
+}
+
+/* thêm vào gần phần CSS đã có cho .question-image */
+.question-image img{
+  max-width: 100%;
+  height: auto;
+  object-fit: contain;
+  display: block;
+  margin: 8px auto;
+}
+
+        .question-text { font-weight: 600; margin-bottom: 15px; }
+        
+        .options-container {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.options-container.grid-2{
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+        .option-btn {
+            padding: 15px;
+            border: 2px solid var(--light-gray);
+            border-radius: 12px;
+            background-color: white;
+            text-align: left;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .option-btn img {
+  max-width: 100%;
+  height: 200px;
+  display: block;
+  margin: 0 auto;
+}
+        .option-btn.selected { border-color: var(--blue); background-color: #eef5fd; }
+        .answer-option img {
+  max-width: 200px;
+  max-height: 200px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  vertical-align: middle;
+}
+        .fill-blank-input {
+            border: none;
+            border-bottom: 2px solid var(--dark-gray);
+            background-color: transparent;
+            font-family: 'Nunito', sans-serif;
+            font-size: 16px;
+            font-weight: 600;
+            text-align: center;
+            width: 120px;
+            margin: 0 5px;
+            padding-bottom: 2px;
+        }
+        .fill-blank-input:focus {
+            outline: none;
+            border-bottom-color: var(--blue);
+        }
+        
+        .reorder-container .word {
+             padding: 8px 15px; background-color: var(--light-gray); border-radius: 10px; cursor: pointer; margin: 5px;
+        }
+        #reorder-answer-area {
+            min-height: 50px;
+            border: 2px dashed #ccc;
+            border-radius: 10px;
+            padding: 10px;
+            margin-top: 10px;
+        }
+	/* Drag in Sentence Styles */
+        .drop-target {
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            width: 120px;
+            height: 40px;
+            background-color: #e0e0e0;
+            border: 2px dashed #a0a0a0;
+            border-radius: 10px;
+            margin: 0 5px;
+            vertical-align: middle;
+        }
+        .drop-target.over {
+            background-color: #c0c0c0;
+        }
+        .word-bank {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 20px;
+            padding: 10px;
+            min-height: 50px;
+        }
+        .drag-word {
+            padding: 8px 16px;
+            background-color: white;
+            border: 2px solid var(--light-gray);
+            border-radius: 10px;
+            cursor: grab;
+            user-select: none;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .drag-word.dragging {
+            opacity: 0.5;
+        }
+        .drag-word.hidden {
+            display: none;
+        }
+	/* Matching Question Styles */
+        .matching-container {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .matching-column {
+            width: 48%;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .matching-pair {
+            padding: 15px;
+            border: 2px solid var(--light-gray);
+            border-radius: 12px;
+            background-color: white;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 14px;
+        }
+        .matching-pair.selected {
+            border-color: var(--blue);
+            background-color: #d0e5ff;
+        }
+        .matching-pair.correct {
+            border-color: var(--correct);
+            background-color: #d4edda;
+            cursor: default;
+        }
+        .matching-pair.incorrect {
+            border-color: var(--incorrect);
+            background-color: #f8d7da;
+        }
+	   #reorder-answer-area {
+            min-height: 50px;
+            border-bottom: 2px solid var(--light-gray);
+            padding: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+        #reorder-word-bank-area {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 20px;
+            padding: 10px;
+        }
+        .reorder-word {
+            padding: 8px 16px;
+            background-color: white;
+            border: 2px solid var(--light-gray);
+            border-radius: 10px;
+            cursor: pointer;
+            user-select: none;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+	/* Khung cuộn riêng cho nội dung câu hỏi dài */
+#question-area {
+  display: flex;
+  flex-direction: column;
+}
+
+.question-scroll {
+  max-height: min(46vh, 360px);    /* đủ rộng cho hầu hết máy, auto co hẹp trên màn nhỏ */
+  overflow: auto;                   /* chỉ khung này mới cuộn */
+  padding-right: 8px;               /* chừa chỗ cho scrollbar */
+  -webkit-overflow-scrolling: touch;/* cuộn mượt trên iOS */
+  overscroll-behavior: contain;     /* không kéo trôi toàn màn hình */
+}
+
+/* (tuỳ chọn) scrollbar gọn gàng */
+.question-scroll::-webkit-scrollbar { width: 6px; }
+.question-scroll::-webkit-scrollbar-thumb { background: #c7c7c7; border-radius: 6px; }
+.question-scroll:hover::-webkit-scrollbar-thumb { background: #a3a3a3; }
+
+        #action-bar{
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  background: linear-gradient(to top, #eef5fd 70%, rgba(238,245,253,0));
+  padding-top: 12px;
+}
+        .action-btn {
+            width: 100%;
+            padding: 15px;
+            font-size: 18px;
+            font-weight: 700;
+            border: none;
+            border-radius: 15px;
+            cursor: pointer;
+            color: white;
+        }
+        #submit-btn { background-color: var(--green); }
+        #continue-btn { background-color: var(--blue); }
+        
+        #feedback-popup {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 20px;
+            text-align: center;
+            font-size: 20px;
+            font-weight: 700;
+            color: white;
+            transform: translateY(100%);
+            transition: transform 0.3s ease-in-out;
+            z-index: 100; 
+            pointer-events: none;
+        }
+        #feedback-explain {
+  margin-top: 8px;
+  padding: 8px 12px;
+  background: rgba(255,255,255,0.15);   /* trong nền xanh/đỏ của popup */
+  border-radius: 10px;
+  font-size: 14px;
+}
+        #feedback-popup.show { transform: translateY(0); pointer-events: auto; }
+        #feedback-popup.correct { background-color: var(--correct); }
+        #feedback-popup.incorrect { background-color: var(--incorrect); }
+
+        /* --- Screens C & D: Popups --- */
+        #screen-C, #screen-D, #screen-E {
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .popup-title { font-size: 32px; font-weight: 700; margin-bottom: 15px; }
+        .popup-subtitle { font-size: 18px; margin-bottom: 30px; }
+        .popup-icon { font-size: 80px; margin-bottom: 20px; }
+        .rewards-container { display: flex; justify-content: center; gap: 20px; margin-bottom: 30px; }
+        .reward-box { padding: 15px 25px; background: rgba(255,255,255,0.2); border-radius: 15px; }
+        .reward-box .value { font-size: 24px; font-weight: 700; }
+        .popup-btn {
+            padding: 15px 50px;
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--blue);
+            background-color: white;
+            border: none;
+            border-radius: 30px;
+            cursor: pointer;
+        }
+/* Mặc định: span con không gạch chân/click */
+.text-content span {
+  cursor: default;
+  text-decoration: none;
+}
+
+/* Mặc định bạn đang tắt text-decoration cho mọi span */
+.text-content span {
+  cursor: default;
+  text-decoration: none;
+}
+
+/* Bật gạch chân cho các span “có nghĩa” dù là từ đơn */
+.text-content span.clickable-word {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* Cụm đã gộp wrapper .glossary thì gạch liền 1 nét, hover & chọn giữ nguyên như cũ */
+.glossary {
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: background-color .15s ease;
+}
+.glossary:hover { background-color: rgba(0,0,0,0.06); }
+/* chèn 1 space trước mọi từ, trừ từ đầu tiên, để giữ "nice to meet you" */
+
+/* Khi chọn cụm/từ: tô xám nhẹ */
+.text-content span.clickable-word.phrase-on{
+  background-color: rgba(0,0,0,0.12);
+  border-radius: 6px;
+}
+/* đặt ở dưới các rule .text-content hiện có */
+.text-content{
+  white-space: pre-wrap;   /* giữ \n và nhiều space liên tiếp */
+  word-break: break-word;  /* xuống dòng an toàn */
+}
+
+
+/* Intro overlay */
+#intro-overlay {
+  position: absolute; inset: 0;
+  background: rgba(0,0,0,0.45);
+  display: none;          /* mặc định ẩn, bật khi init */
+  align-items: center; justify-content: center;
+  z-index: 50;
+}
+.intro-panel {
+  width: calc(100% - 48px);
+  max-width: 380px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 12px 32px rgba(0,0,0,0.25);
+  padding: 18px 18px 14px;
+  text-align: left;
+}
+.intro-panel h3 { margin: 0 0 8px; font-size: 20px; }
+.intro-panel p  { margin: 0 0 12px; font-size: 14px; color: #444; line-height: 1.45; }
+#intro-start-btn {
+  width: 100%; padding: 12px 16px; border: 0; border-radius: 12px;
+  background: var(--green); color: #fff; font-weight: 700; cursor: pointer;
+}
+
+/* Tooltip (như trước) */
+.word-tooltip {
+  position: fixed;
+  z-index: 9999;
+  max-width: 260px;
+  background: #111;
+  color: #fff;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.3;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+  transform: translate(-50%, calc(-100% - 12px));
+  pointer-events: none;
+}
+.word-tooltip::after {
+  content:"";
+  position:absolute;
+  left:50%;
+  bottom:-6px;
+  transform:translateX(-50%);
+  width:0;height:0;
+  border-left:6px solid transparent;
+  border-right:6px solid transparent;
+  border-top:6px solid #111;
+}
+:root { --font-ui: 'Nunito', system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; }
+
+/* Toàn bộ trang dùng Fredoka */
+html, body { font-family: var(--font-ui); }
+
+/* Đảm bảo các control cũng theo font */
+button, input, select, textarea { font-family: inherit; }
+
+/* Override các tiêu đề/nhãn hay bị set font riêng */
+h1, h2, h3, h4, h5, h6,
+.hud-title, .rank-title, .screen-title,
+.dialogue-bubble, .question-title,
+.stage-card, .modal, .modal * {
+  font-family: var(--font-ui) !important;
+}
+
+/* Option: cỡ chữ mặc định “thân thiện” hơn một chút */
+body { font-weight: 400; }
+.hud-title, .screen-title, .modal h1, .modal h2 { font-weight: 700; }
+button, .btn, .submit-btn { font-weight: 600; }
+.match-img {
+  max-width: 120px;
+  max-height: 120px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 8px;
+  display: block;
+  margin: 0 auto;
+}
+.matching-pair{
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;         /* tránh nội dung văng ra ngoài */
+  min-height: 90px;         /* giúp các ô đều nhau khi có ảnh */
+}
+@media (max-width: 420px){
+  .match-img{ max-height: 100px; }
+}
+.match-text{ font-size:16px; }
+.match-audio{
+  margin-top:6px;
+  border:0;
+  background:#f1f3f5;
+  border-radius:999px;
+  width:36px; height:36px;
+  cursor:pointer;
+  font-size:16px;
+}
+.question-instruction{
+  margin-bottom: 10px;
+  padding: 8px 12px;
+  font-size: 14px;
+  color: #444;
+  background: #fff7d6;               /* vàng nhạt dễ thấy */
+  border-left: 4px solid #ffcd3c;    /* nhấn mạnh */
+  border-radius: 8px;
+}
+.retry-overlay{
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.35);
+  display: none;
+  align-items: center; justify-content: center;
+  z-index: 60;
+}
+
+.retry-overlay.show{ display: flex; }
+
+.retry-card{
+  width: min(88%, 360px);
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 14px 36px rgba(0,0,0,0.25);
+  padding: 18px 16px 14px;
+  text-align: center;
+  font-family: inherit;
+}
+
+.retry-icon{ font-size: 42px; margin-bottom: 8px; }
+.retry-title{ font-size: 18px; font-weight: 700; margin-bottom: 6px; color:#222; }
+.retry-text{ font-size: 14px; color:#444; }
+
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- Screen A: Map View -->
+        <div id="screen-A" class="screen active">
+            <div id="map-header">
+                <div id="rank-display" class="header-info">Junior Designer</div>
+                <div class="header-info">
+                    <img src="assets/images/coin_icon.png" alt="Coin Icon">
+                    <span id="coin-total">0</span>
+                </div>
+                <div class="header-info">
+                    <img src="assets/images/xp_icon.png"   alt="XP Icon">
+                    <span id="xp-total">0</span>
+                </div>
+            </div>
+            <div id="map-content">
+                <div class="path-container">
+                    <div class="path-line"></div>
+                    <!-- Designer Character -->
+                    <img id="designer-char" src="assets/images/designer.png" alt="Designer">
+
+                    <!-- Path sections will be generated by JS -->
+                </div>
+                <div class="path-padding"></div>
+            </div>
+            <button id="goto-current-btn" title="Center on current stage">Go to current stage</button>
+            <div id="map-footer">
+                <!-- Nút review (ẩn mặc định) -->
+                <button id="map-review-btn" class="action-btn" style="display:none;background:#6c5ce7;">Review</button>
+                <button id="map-start-btn" class="action-btn" style="display: none;">Start</button>
+            </div>
+        </div>
+
+	<div id="intro-overlay">
+  <div class="intro-panel">
+    <h3>Game Instruction</h3>
+    <p>• At each stop, press "Start" to start a conversation with the customer.<br>
+       • Complete all questions in a conversation to get coins and XP. <br>
+        • Satisfy all clients in a section to achieve a new title. <br>
+        • In-game functions: <br>
+        + In each conversation, tap the speaker icon to hear the dialogues. <br>
+        + In each conversation, tap the underlined words to hear the pronunciation and see the meaning. <br>
+        + If you want to review done stages, scroll up and choose a colored stop, then click "Review". <br>
+    </p>
+    <button id="intro-start-btn">Start</button>
+  </div>
+</div>
+        <!-- Screen B: Conversation View -->
+        <div id="screen-B" class="screen">
+            <div style="width: 100%; display: flex; flex-direction: column; height: 100%;">
+                <div id="progress-bar-container">
+                    <div id="progress-bar"></div>
+                </div>
+                <div id="conversation-area">
+                    <!-- Dialogue will be generated by JS -->
+                </div>
+                <div id="dialogue-extra-media"></div>
+                <div class="scroll-hint">▼</div>
+                <div id="question-area-wrapper">
+                     <div id="question-area" style="display: none;">
+                        <!-- Question content will be generated by JS -->
+                     </div>
+                </div>
+
+                <div id="action-bar">
+                    <button id="submit-btn" class="action-btn" style="display: none;">Submit</button>
+                    <button id="continue-btn" class="action-btn" style="display: none;">Continue</button>
+                </div>
+            </div>
+            <div id="feedback-popup">
+  <div id="feedback-text"></div>
+  <div id="feedback-explain" style="margin-top:8px;font-size:14px;line-height:1.45;"></div>
+  <button id="feedback-continue-btn" class="action-btn" style="margin-top: 15px;">Continue</button>
+</div>
+
+            <!-- Retry mini popup -->
+<div id="retry-popup" class="retry-overlay" style="display:none;">
+  <div class="retry-card">
+    <div class="retry-icon">🔁</div>
+    <div class="retry-title">Review time!</div>
+    <div class="retry-text" id="retry-text">Let’s review the questions you got wrong.</div>
+    <button id="retry-start-btn" class="action-btn" style="background:#4A90E2;margin-top:10px;">
+      Start review
+    </button>
+  </div>
+</div>
+        </div>
+
+        <!-- Screen C: Level Up View -->
+        <!-- Screen C -->
+<div id="screen-C" class="screen">
+  <div class="popup-icon">⭐</div>
+  <h1 class="popup-title">Promotion Unlocked!</h1>
+  <p class="popup-subtitle">You have been promoted to <span id="promotion-rank">Senior Designer</span>!</p>
+  <button id="promotion-continue" class="popup-btn">Continue</button>
+</div>
+
+
+        <!-- Screen D: Stage Complete View -->
+        <div id="screen-D" class="screen">
+            <div class="popup-icon">🎉</div>
+            <h1 class="popup-title">Stage Complete!</h1>
+            <p class="popup-subtitle">You did an amazing job!</p>
+            <div class="rewards-container">
+                <div class="reward-box">
+                    <div class="value" id="reward-coins">+0</div>
+                    <div>COINS</div>
+                </div>
+                <div class="reward-box">
+                    <div class="value" id="reward-xp">+0</div>
+                    <div>XP</div>
+                </div>
+            </div>
+            <button id="stage-complete-continue-btn" class="popup-btn">Claim Rewards</button>
+        </div>
+        <!-- Screen E: Game Complete (same style as C/D) -->
+<div id="screen-E" class="screen">
+  <div class="popup-icon">🏆</div>
+  <h1 class="popup-title">Game Complete!</h1>
+  <p class="popup-subtitle">You satisfied all clients. Great job!</p>
+
+  <!-- reward boxes giống Screen D -->
+  <div class="rewards-container">
+    <div class="reward-box">
+      <div class="value" id="final-coins">0</div>
+      <div>COINS</div>
+    </div>
+    <div class="reward-box">
+      <div class="value" id="final-xp">0</div>
+      <div>XP</div>
+    </div>
+  </div>
+
+  <button id="game-complete-btn" class="popup-btn">Back to map</button>
+</div>
+
+    </div>
+<!-- thêm ?v=… để đổi URL mỗi lần bạn muốn cập nhật -->
+<script src="assets/words/dictionary.js?v=DEV_2025-08-20-1"></script>
+
+
+    <script>
+
+// =================== CONFIG & HELPERS ===================
+
+// ==== IMAGES CONFIG ====
+
+const IMAGE_BASE = 'assets/images/';
+
+// Chuẩn hóa key ảnh như "P1_C1.4_a" -> "P1_C1.4_a"
+function normalizeImageKey(k){ return String(k || '').trim(); }
+
+// Trả về src ảnh local chuẩn (.png); có fallback sang placeholder nếu lỗi
+function imgTagFromKey(key, className = 'question-image', alt = '') {
+  const safe = normalizeImageKey(key);
+  const src = `${IMAGE_BASE}${safe}.png`;
+  const fallback = `https://placehold.co/300x150?text=${encodeURIComponent(safe)}`;
+  return `<img src="${src}" onerror="this.onerror=null;this.src='${fallback}'" alt="${alt || safe}" class="${className}">`;
+}
+// Dev build: mỗi lần refresh sẽ là version mới
+const ASSET_VERSION = String(Date.now());
+function withVersion(url) {
+  return url + (url.includes('?') ? '&' : '?') + 'v=' + ASSET_VERSION;
+}
+
+
+// tuỳ chỉnh toạ độ "bảng hướng dẫn" (designer đứng đây trước khi chơi)
+const INTRO_POS = { top: 80, leftPct: 50 }; // top theo px, left theo %
+
+function showIntro() {
+  const intro = document.getElementById('intro-overlay');
+  intro.style.display = 'flex';
+
+  // cho designer đứng cạnh bảng hướng dẫn
+  designerCharEl.style.transition = 'none';
+  designerCharEl.style.top  = `${INTRO_POS.top}px`;
+  designerCharEl.style.left = `calc(${INTRO_POS.leftPct}% - 40px)`;
+
+  // khóa nút Start của map cho đến khi bấm nút trong overlay
+  mapStartBtn.style.display = 'none';
+}
+document.getElementById('intro-start-btn').addEventListener('click', () => {
+  document.getElementById('intro-overlay').style.display = 'none';
+  designerCharEl.style.transition = 'top 1.5s ease-in-out';
+  const y = gameState.stagePositions[1] || 100;
+  requestAnimationFrame(() => placeDesignerAtStopTopY(y));
+});
+
+
+  // arriveAtStage() sẽ tự gọi và hiển thị nút “Start” để vào hội thoại
+;
+
+// 1) Nơi đặt CSV từ điển
+const DICT_CSV_FILES = [
+  'assets/words/phrases.csv',        // cột gợi ý: English phrase, Vietnamese, Suggested audio path
+  'assets/words/single-words.csv',   // cột gợi ý: English word, Vietnamese, Suggested audio path
+];
+
+// 2) Chuẩn hoá chuỗi/từ (đồng nhất key)
+function normalizeWord(raw) {
+  return (raw || '')
+    .toLowerCase()
+    .replace(/[\u2018\u2019]/g,"'")                  // ngoặc đơn cong -> thẳng
+    .replace(/[^\p{L}\p{N}'\- ]+/gu, "")             // bỏ ký tự thừa, giữ chữ/số/'/-
+    .replace(/\s+/g, ' ')                            // gọn khoảng trắng
+    .trim();
+}
+
+// 3) Đường dẫn audio mặc định nếu CSV không cung cấp
+function defaultWordAudioSrc(slug) {
+  return `assets/audio/words/${slug}.mp3`;
+}
+
+// 4) Tải & parse CSV (nhẹ nhàng, không cần lib)
+async function fetchText(url) {
+  const resp = await fetch(url, { cache: 'no-cache' });
+  if (!resp.ok) throw new Error(`Failed to load ${url}: ${resp.status}`);
+  return await resp.text();
+}
+function parseCSV(text) {
+  // hỗ trợ UTF-8 BOM, dấu phẩy, không xử lý ngoặc kép lồng phức tạp (CSV xuất chuẩn là ổn)
+  text = text.replace(/^\uFEFF/, '');
+  const lines = text.split(/\r?\n/).filter(l => l.trim().length);
+  if (lines.length === 0) return { headers: [], rows: [] };
+  const headers = lines[0].split(',').map(h => h.trim());
+  const rows = lines.slice(1).map(l => {
+    const cells = l.split(',').map(c => c.trim());
+    const obj = {};
+    headers.forEach((h, i) => obj[h] = cells[i] ?? '');
+    return obj;
+  });
+  return { headers, rows };
+}
+
+// =================== RUNTIME DICTIONARY ===================
+
+// Từ điển -> nghĩa tiếng Việt
+const VI_DICTIONARY = Object.create(null);
+
+// Ghi đè audio cho từng key (cụm/từ) nếu CSV có
+const WORD_AUDIO_OVERRIDE = Object.create(null);
+
+// Tập hợp các cụm đa từ (để đánh dấu "clickable"), sinh từ VI_DICTIONARY
+let MULTIWORD_SET = new Set();
+// Độ dài tối đa của cụm (tự tính từ dữ liệu), để scan tham lam (greedy)
+let MAX_PHRASE_LEN = 1;
+
+// =================== CSV -> TỪ ĐIỂN ===================
+
+// Hàm gom tên cột (không phân biệt hoa/thường, bỏ khoảng trắng)
+function normHeader(h) {
+  return h.toLowerCase().replace(/\s+/g,' ').trim();
+}
+
+function pick(obj, keys) {
+  for (const k of keys) {
+    if (k in obj && obj[k]) return obj[k];
+  }
+  return '';
+}
+
+async function loadDictionariesFromCSVs() {
+  const dictEntries = []; // { key, vi, audio }
+
+  // ===== 1) Ưu tiên đọc từ window.__GAME_DICT__ (dictionary.js) =====
+  if (window.__GAME_DICT__) {
+    const pushFromList = (arr) => {
+      if (!Array.isArray(arr)) return;
+      for (const row of arr) {
+        // chấp nhận các key tên khác nhau để linh hoạt
+        const enRaw =
+          row.english ||
+          row['english word'] ||
+          row['english phrase'] ||
+          row.term ||
+          row.key ||
+          '';
+        const en = normalizeWord(String(enRaw));
+        if (!en) continue;
+
+        const vi =
+          (row.vietnamese || row.vi || row.translation || row.meaning || '').trim();
+
+        const audioRaw =
+          (row.audio ||
+            row['suggested audio path'] ||
+            row['audio path'] ||
+            row['audio']) || '';
+
+        dictEntries.push({
+          key: en,
+          vi,
+          audio: audioRaw ? String(audioRaw).trim() : defaultWordAudioSrc(en),
+        });
+      }
+    };
+
+    pushFromList(window.__GAME_DICT__.single);
+    pushFromList(window.__GAME_DICT__.phrases);
+  } else {
+    // ===== 2) Fallback: đọc CSV như cũ =====
+    for (const url of DICT_CSV_FILES) {
+      try {
+        const txt = await fetchText(url);
+        const { headers, rows } = parseCSV(txt);
+        const englishKeyNames = ['english phrase', 'english word', 'english', 'term', 'key'];
+        const viKeyNames      = ['vietnamese', 'vi', 'meaning', 'translation'];
+        const audioKeyNames   = ['suggested audio path', 'audio', 'audio path'];
+
+        for (const row of rows) {
+          const rowSoft = {};
+          headers.forEach((h) => (rowSoft[normHeader(h)] = row[h]));
+
+          const en = normalizeWord(pick(rowSoft, englishKeyNames));
+          if (!en) continue;
+          const vi = (pick(rowSoft, viKeyNames) || '').trim();
+          const audioRaw = (pick(rowSoft, audioKeyNames) || '').trim();
+
+          dictEntries.push({
+            key: en,
+            vi,
+            audio: audioRaw || defaultWordAudioSrc(en),
+          });
+        }
+      } catch (e) {
+        console.warn(e.message);
+      }
+    }
+  }
+
+  // ===== 3) Đổ vào runtime dictionary =====
+  for (const { key, vi, audio } of dictEntries) {
+    if (vi) VI_DICTIONARY[key] = vi;
+    if (audio) WORD_AUDIO_OVERRIDE[key] = audio;
+  }
+
+  // ✅ đúng
+MULTIWORD_SET = new Set(
+  Object.keys(VI_DICTIONARY).filter((k) => k.includes(' '))
+);
+{
+  const lens = Array.from(MULTIWORD_SET).map(k => k.split(' ').length);
+  MAX_PHRASE_LEN = Math.max(1, ...(lens.length ? lens : [1]));
+}
+
+}
+
+
+// ====== AUDIO (dialogue + SFX) ======
+let currentAudio = null;                 // đảm bảo mỗi lần chỉ phát 1 tiếng
+
+// ==== Ultra-low-latency Audio Manager ====
+const AudioManager = (() => {
+  let ctx = null;                        // AudioContext (khởi tạo sau khi user tương tác)
+  const buffers = new Map();             // cache Buffer đã decode
+  const tags    = new Map();             // cache HTMLAudio fallback
+  const inflight = new Map();            // tránh fetch trùng
+
+  function ensureCtx() {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+
+  async function decodeToBuffer(url) {
+    if (buffers.has(url)) return buffers.get(url);
+    if (inflight.has(url)) return inflight.get(url);
+
+    const job = (async () => {
+      const res = await fetch(url, { cache: 'no-store' }); // trước đây bạn để force-cache
+      const ab  = await res.arrayBuffer();
+      const c   = ensureCtx();
+      const buf = await c.decodeAudioData(ab);
+      buffers.set(url, buf);
+      inflight.delete(url);
+      return buf;
+    })().catch(e => { inflight.delete(url); throw e; });
+
+    inflight.set(url, job);
+    return job;
+  }
+
+  function playBuffer(url, { volume = 1.0, rate = 1.0 } = {}) {
+    const c = ensureCtx();
+    const src = c.createBufferSource();
+    const gain = c.createGain();
+    src.buffer = buffers.get(url);
+    src.playbackRate.value = rate;
+    src.connect(gain);
+    gain.gain.value = volume;
+    gain.connect(c.destination);
+    src.start(0);
+    return src;
+  }
+
+  // Fallback <audio> (khi chưa decode kịp / lỗi)
+  function getTag(url) {
+    if (!tags.has(url)) {
+      const a = new Audio(url);
+      a.preload = 'auto';
+      tags.set(url, a);
+    }
+    return tags.get(url);
+  }
+
+  return {
+    // gọi 1 lần sau khi người dùng bấm (để “mở khóa” audio trên iOS)
+    unlock() { ensureCtx(); },
+
+    // Preload & decode sẵn (dùng khi vào màn hình / bấm Start)
+    async prewarm(urls = []) {
+      ensureCtx();
+      await Promise.allSettled(urls.map(u => decodeToBuffer(u)));
+    },
+
+    // Phát: ưu tiên buffer đã decode -> 0‑delay, nếu chưa có thì rớt về <audio>
+    async play(url, opts) {
+      try {
+        if (buffers.has(url)) return playBuffer(url, opts);
+        // Nếu chưa decode nhưng muốn “bóp delay”: kick decode song song,
+        // đồng thời vẫn phát bằng <audio> lần đầu.
+        decodeToBuffer(url).catch(()=>{});
+        const tag = getTag(url);
+        try { tag.pause(); tag.currentTime = 0; } catch {}
+        await tag.play();
+        return tag;
+      } catch(e) {
+        // cuối cùng: cố thêm 1 lần
+        const tag = getTag(url);
+        try { tag.pause(); tag.currentTime = 0; } catch {}
+        return tag.play();
+      }
+    }
+  };
+})();
+async function playAudio(name, opts) {
+  const url = audioUrlForKey(name);     // => đã gắn ?v=...
+  return AudioManager.play(url, opts);
+}
+
+
+const startBtn = document.getElementById('map-start-btn');
+if (startBtn && !startBtn._wiredAudio) {
+  startBtn._wiredAudio = true;
+  startBtn.addEventListener('click', async () => {
+    AudioManager.unlock();
+
+    // Prewarm SFX hay dùng
+    const sfx = [
+  'assets/audio/sfx/correct_answer.mp3',
+  'assets/audio/sfx/wrong_answer.mp3',
+  'assets/audio/sfx/move.mp3',
+  'assets/audio/sfx/stage_complete.mp3',
+  'assets/audio/sfx/level_up.mp3' // 👈 nếu có file
+];
+
+    // Prewarm voice của stage hiện tại (quét từ content bằng regex (audio: KEY))
+    const cur = gameState.currentStage || 1;
+    const stageItems = storyboardData.filter(x => x.stage === cur);
+    const voiceKeys = [...new Set(stageItems.flatMap(x => {
+  const m = x.content.match(/\(audio:\s*([^)]+)\)/gi) || [];
+  return m.map(s => s.split(':')[1].replace(')','').trim());
+}))];
+const voiceUrls = voiceKeys.map(k => `assets/audio/dialogue/${k}.mp3`);
+AudioManager.prewarm([...sfx, ...voiceUrls]).catch(console.warn);
+  }, { once: true });
+}
+
+// Phát audio từ vựng theo từ điển, fallback TTS nếu không có
+// Phát theo key: C1.2/D1.3 hoặc sfx như 'correct_answer'
+// Danh sách SFX để nhận diện đúng
+const SFX_KEYS = new Set(['correct_answer','wrong_answer','move','stage_complete','level_up']); // 👈 thêm 'level_up'
+
+function audioUrlForKey(key) {
+  const k = String(key).trim();
+  if (/^[CD]\d+\.\d+$/i.test(k)) return withVersion(`assets/audio/dialogue/${k}.mp3`);
+  if (SFX_KEYS.has(k))          return withVersion(`assets/audio/sfx/${k}.mp3`);
+  return withVersion(`assets/audio/words/${encodeURIComponent(k)}.mp3`);
+}
+
+
+
+// Phát theo key/cụm: ưu tiên WebAudio (AudioManager)
+async function playAudioByKey(key, opts) {
+  const url = audioUrlForKey(key);
+  return AudioManager.play(url, opts);
+}
+
+
+// Phát theo từ đơn (nếu không có file, bạn có thể fallback TTS của bạn)
+async function playWordAudioOrTTS(word, opts) {
+  const k = String(word).trim();
+  const src = `assets/audio/words/${k}.mp3`; // tùy cấu trúc của bạn; có thể không dùng
+  try {
+    return await AudioManager.play(src, opts);
+  } catch {
+    // TODO: nếu bạn có TTS: speak(k)
+  }
+}
+
+
+// =================== ĐÁNH DẤU CỤM/TỪ CLICKABLE ===================
+
+// Tìm cụm dài nhất (greedy) bắt đầu tại index i
+function findPhraseAt(spans, i) {
+  // thử từ dài nhất đến 2 từ, nếu không có thì kiểm tra 1 từ đơn
+  for (let len = Math.min(MAX_PHRASE_LEN, spans.length - i); len >= 2; len--) {
+    const phrase = normalizeWord(
+      spans.slice(i, i + len).map(s => s.textContent).join(' ')
+    );
+    if (VI_DICTIONARY[phrase]) return { phrase, len };
+  }
+  // từ đơn
+  const w1 = normalizeWord(spans[i].textContent);
+  if (VI_DICTIONARY[w1]) return { phrase: w1, len: 1 };
+  return null;
+}
+
+// Đánh dấu clickable (chỉ cho key có trong từ điển)
+function decorateClickableWords(textContentEl) {
+  const spans = Array.from(textContentEl.querySelectorAll('span'));
+
+  // reset
+  spans.forEach(s => {
+    s.classList.remove('clickable-word');
+    s.removeAttribute('data-phrase');
+    s.removeAttribute('data-len');
+  });
+
+  for (let i = 0; i < spans.length; i++) {
+    const hit = findPhraseAt(spans, i);
+    if (!hit) continue;
+
+    // gắn class & data cho các span thuộc cụm
+    for (let k = 0; k < hit.len; k++) {
+      spans[i + k].classList.add('clickable-word');
+      spans[i + k].dataset.phrase = hit.phrase;
+      spans[i + k].dataset.len = String(hit.len);
+    }
+    // nhảy qua phần đã đánh dấu
+    i += (hit.len - 1);
+  }
+}
+// Gộp các span liên tiếp thuộc cùng một cụm thành 1 wrapper .glossary
+// Gộp các span liên tiếp thuộc cùng một cụm thành 1 wrapper .glossary
+function groupClickablePhrases(textContentEl) {
+  const all = Array.from(textContentEl.querySelectorAll('span.clickable-word'));
+  let i = 0;
+  while (i < all.length) {
+    const phrase = all[i].dataset.phrase;
+    if (!phrase) { i++; continue; }
+
+    const group = [all[i]];
+    let j = i + 1;
+    while (
+      j < all.length &&
+      all[j].dataset.phrase === phrase &&
+      all[j].previousElementSibling === group[group.length - 1]
+    ) {
+      group.push(all[j]);
+      j++;
+    }
+
+    const wrapper = document.createElement('span');
+    wrapper.className = 'glossary';
+    wrapper.dataset.phrase = phrase;
+    wrapper.dataset.len = group[0].dataset.len || String(phrase.split(' ').length);
+    group[0].parentNode.insertBefore(wrapper, group[0]);
+
+    // ✅ Chỉ append CHÍNH CÁC TỪ; KHÔNG kéo bất kỳ khoảng trắng nào
+    for (let k = 0; k < group.length; k++) {
+  const node = group[k];
+  const isLast = (k === group.length - 1);
+
+  // ✅ LẤY CÁC TEXT NODE KHOẢNG TRẮNG LIỀN SAU node TRONG PARENT (trước khi move)
+  const whites = [];
+  let sib = node.nextSibling;
+  while (sib && sib.nodeType === 3 && /^\s+$/.test(sib.textContent)) {
+    whites.push(sib);
+    sib = sib.nextSibling;
+  }
+
+  // Chuyển chính từ vào wrapper
+  wrapper.appendChild(node);
+
+  // ✅ Chỉ đưa các khoảng trắng NỘI BỘ vào wrapper (không đưa khoảng trắng cuối cụm)
+  if (!isLast) {
+    whites.forEach(w => wrapper.appendChild(w));
+  }
+}
+
+
+    i = j;
+  }
+}
+
+
+
+
+// =================== TOOLTIP NGHĨA ===================
+let isReviewMode = false;
+let reviewStageNumber = null;
+
+let tooltipEl = null;
+
+function showWordTooltipAtAnchor(text, anchorEl, autoHideMs = 1500) {
+  if (!tooltipEl) {
+    tooltipEl = document.createElement('div');
+    tooltipEl.className = 'word-tooltip';
+    document.body.appendChild(tooltipEl);
+  }
+  tooltipEl.textContent = text;
+  tooltipEl.style.display = 'block';
+
+  // Lấy rect của CỤM (glossary); nếu không có thì dùng chính target
+  const rect = (anchorEl.getBoundingClientRect && anchorEl.getBoundingClientRect()) || anchorEl;
+
+  // Đặt neo tại CHÍNH GIỮA MÉP TRÊN của cụm
+  tooltipEl.style.left = (rect.left + rect.width / 2) + 'px';
+  tooltipEl.style.top  = rect.top + 'px';
+  tooltipEl.style.transform = 'translate(-50%, calc(-100% - 8px))';
+
+  // Không để tooltip văng khỏi mép trái/phải
+  const pad = 8;
+  const tw = tooltipEl.offsetWidth;
+  let left = rect.left + rect.width / 2;
+  const minLeft = pad, maxLeft = window.innerWidth - pad;
+  if (left - tw/2 < minLeft) left = minLeft + tw/2;
+  if (left + tw/2 > maxLeft) left = maxLeft - tw/2;
+  tooltipEl.style.left = left + 'px';
+
+  // Nếu cụm quá sát mép trên viewport, tự “flip” xuống dưới cụm
+  if (rect.top - tooltipEl.offsetHeight - 8 < 0) {
+    tooltipEl.style.transform = 'translate(-50%, 8px)';     // đặt dưới
+    tooltipEl.style.top = (rect.bottom) + 'px';
+    tooltipEl.style.setProperty('--arrow-dir', 'down');
+    tooltipEl.style.setProperty('--arrow-offset', 'auto');
+    tooltipEl.style.setProperty('--arrow-bottom', 'auto');
+    // đổi mũi tên nếu muốn (optional)
+  }
+
+  clearTimeout(tooltipEl._hideTimer);
+  tooltipEl._hideTimer = setTimeout(() => { tooltipEl.style.display = 'none'; }, autoHideMs);
+}
+
+
+
+function hideWordTooltip() {
+  if (tooltipEl) tooltipEl.style.display = 'none';
+}
+
+function showRetryPopup(count, onStart) {
+  const overlay = document.getElementById('retry-popup');
+  const textEl  = document.getElementById('retry-text');
+  const btn     = document.getElementById('retry-start-btn');
+
+  if (!overlay || !textEl || !btn) return;
+
+  // Set nội dung tuỳ theo số câu sai
+  const n = Number(count) || 0;
+  textEl.textContent = n > 0
+    ? `You have ${n} question${n>1?'s':''} to review.`
+    : `Let’s review the questions you got wrong.`;
+
+  // Gỡ listener cũ (nếu có) để tránh nhân đôi
+  btn.replaceWith(btn.cloneNode(true));
+  const btnNew = document.getElementById('retry-start-btn');
+
+  btnNew.addEventListener('click', () => {
+    overlay.classList.remove('show');
+    if (typeof onStart === 'function') onStart();
+  }, { once: true });
+
+  overlay.style.display = '';
+  overlay.classList.add('show');
+}
+
+
+// =================== CLICK HANDLER ===================
+
+const conversationAreaEl = document.getElementById('conversation-area');
+conversationAreaEl.addEventListener('click', async (e) => {
+    const speaker = e.target.closest('.speaker-icon');
+  if (speaker) {
+    e.preventDefault();
+    e.stopPropagation();
+    const key = (speaker.dataset.audio || '').trim();
+    if (key) {
+      try { await playAudioByKey(key); } catch (err) { console.warn('Play failed:', err); }
+    }
+    return; // đừng rơi xuống nhánh từ vựng
+  }
+const target = e.target.closest('.glossary, span.clickable-word');
+if (!target) return;
+
+const phrase = target.dataset.phrase || normalizeWord(target.textContent);
+  const len = parseInt(target.dataset.len || "1", 10);
+const anchor = target.classList.contains('glossary')
+  ? target
+  : (target.closest('.glossary') || target);
+
+  // gom group highlight
+  const group = Array.from(target.closest('.text-content').querySelectorAll('span.clickable-word'))
+    .filter(s => (s.dataset.phrase || '') === phrase);
+  group.forEach(s => s.classList.add('phrase-on'));
+
+   try {
+    // 1) Thử phát file cụm trong /audio/words/<phrase>.mp3
+    let played = await playAudioByKey(phrase);
+    // 2) Nếu không có file cụm và cụm >1 từ, fallback từng từ
+    if (!played && len > 1) {
+      for (const p of phrase.split(' ')) { await playAudioByKey(p); }
+    }
+    // 3) Nếu vẫn chưa có, thử lại chính từ được bấm (đề phòng normalize khác nhau)
+    if (!played && len === 1) {
+      await playAudioByKey(target.textContent);
+    }
+  } catch (err) {
+    console.warn('Audio play error:', err);
+  } finally {
+  // Tooltip: canh NGAY TRÊN CHÍNH GIỮA CỦA CỤM (anchor = .glossary)
+  const rect = (anchor.getBoundingClientRect && anchor.getBoundingClientRect()) || target.getBoundingClientRect();
+  const midX = rect.left + rect.width / 2 + window.scrollX;
+  const topY = rect.top + window.scrollY;           // đỉnh của cả cụm
+  showWordTooltipAtAnchor(
+  VI_DICTIONARY[phrase] || "(chưa có nghĩa tiếng Việt)",
+  anchor
+);
+}
+
+
+});
+
+
+
+        // --- 1. GAME SETUP & STATE ---
+
+        const gameState = {
+            currentStage: 1,
+            totalCoins: 0,
+            totalXp: 0,
+            rank: 'Junior Designer',
+            stagePositions: [],
+        };
+
+        // --- Storyboard Data ---
+        const storyboardData = [
+            { stage: 1, content: `C1.1: (audio: C1.1) "Hi! My name is Anna, nice to meet you. I am organizing my closet, and I need some storage boxes to put my things in."
+        \nD1.1: (audio: D1.1) "Nice to meet you too, Anna. I can help with that. What shape would you like the boxes to be?"`, 
+        answer: "no-question" },
+            { stage: 1, content: `C1.2: (audio: C1.2) "I am looking for congruent cube boxes. That way, they'll look nicer when we put them together." 
+        \n[Single-choice question] (explain: cube: hình lập phương, square faces: các mặt hình vuông, equal edges: các cạnh bằng nhau) (instruction: Choose an option to fill in the blanks.) Anna wants her storage boxes to have ___ faces and ___ edges (image: P1_C1.2) \nOPT1: square … equal\nOPT2: oval … small\nOPT3: small … big`, answer: "OPT1" },
+            { stage: 1, content: `D1.2: (audio: D1.2) "Got it! So you're looking for boxes with square faces and equal edges. What size would you like each box to be?"`, 
+            answer: "no-question" },
+            { stage: 1, content: `C1.3: (audio: C1.3) "Let me measure it quickly." 
+        \nD1.3: "Great. Please measure the _____ of your closet for me." 
+        \n[Single-choice question] (explain: height: chiều cao, length: chiều dài, width: chiều rộng) (instruction: Choose an option to fill in the blank.) (image: P1_C1.3) \nOPT1: weight, color and material\nOPT2: height, length and width \nOPT3: wood, iron and steel` , answer: "OPT2" }, 
+            { stage: 1, content: `D1.4: (audio: D1.4) "Great. Please measure the height, length, and width of your closet for me." \nC1.4: (audio: C1.4) "It's 2.2 meters high, 1 meter long, and 0.5 meters wide." 
+        \n[Single-choice question] (explain: high: cao, long: dài, wide: rộng) (instruction: Which image described correctly Anna's closet?) \nOPT1: (image: P1_C1.4_a) \nOPT2: (image: P1_C1.4_b) \nOPT3: (image: P1_C1.4_c)`, answer: "OPT3" },
+            { stage: 1, content: `D1.5: (audio: D1.5) "I suggest we go with 4 cube boxes. Each box would be about 0.5 meters on each side." 
+        \nC1.5: (audio: C1.5) "That's great! Can you tell me the volume of each box? I want to know how much space I will have in each one." 
+        \n[Single-choice question] (explain: volume: thể tích) (instruction: Choose an option to fill in the blank.) The volume of a 3D-shape describes… \nOPT1: how tall it is \nOPT2: how short it is \nOPT3: how much space is inside it`, answer: "OPT3" },
+		{ stage: 1, content: `D1.6: (audio: D1.6) "Sure! I will calculate the volume and also prepare a cost estimate for you." 
+        \nC1.6: (audio: C1.6) "Perfect, thank you so much!" 
+        \n[Single-choice question] (explain: cube: hình lập phương, square: hình vuông, faces: các mặt, size: kích thước) (instruction: Choose an option to fill in the blank.) A cube is… \nOPT1: a square \nOPT2: a 3D-shape with 6 faces that are squares of the same size \nOPT3: a 3D-shape that looks like a closet`, answer: "OPT2"  },
+            { stage: 2, content: `C2.1: (audio: C2.1) "Hi, I'm Ben. I need a new bookshelf for my bedroom. I have found some pictures online." 
+            \nD2.1: "Oh, it looks like you prefer bookshelves with some compartments with __ faces, and some with __ faces, right?" 
+            \n[Single-choice question] (explain: rectangle: hình chữ nhật, square: hình vuông) (instruction: Choose an option to fill in the blanks.) (image: P1_D2.1) \nOPT1: rectangle ... square \nOPT2: circle ... oval \nOPT3: round ... straight`, answer: "OPT1" },
+            { stage: 2, content: `C2.2: (audio: C2.2) "Exactly! I have some large books, so I will need cuboid-shaped space for them. I also have smaller books that will fit well in cube-shaped compartments." \n[Single-choice question] (explain: cuboid: hình hộp chữ nhật, rectangular faces: các mặt chữ nhật) (instruction: Choose an option to fill in the blank.) Cuboid means… \nOPT1: a 3D-shape with rectangular faces \nOPT2: a rectangle \nOPT3: a 3D-shape with oval faces` , answer: "OPT1" },
+            { stage: 2, content: `D2.2: (audio: D2.2) "I see. How about this design? It includes congruent cuboid compartments and congruent cube compartments."  
+            \n[Single-choice question] (explain: congruent shapes: các hình bằng nhau) (instruction: Choose an option to fill in the blank.) Congruent shapes means… (image: P1_D2.2) \nOPT1: round shapes \nOPT2: shapes that are different from each other \nOPT3: similar shapes` , answer: "OPT3" },
+            { stage: 2, content: `C2.3: (audio: C2.3) "I really like this! The parallel edges also look really nice." (image: P1_C2.3) \n[Single-choice question] (explain: edge: cạnh) (instruction: Choose an option to fill in the blank.) An edge is … \nOPT1: a kind of 3D-shape \nOPT2: a kind of line segment \nOPT3: a kind of material`, answer: "OPT2"},
+            { stage: 2, content: `D2.3: (audio: D2.3) "Exactly. Please measure the dimensions of the space you want to put this bookshelf in. Please tell me the ___, length, and width." \n[Fill] (explain: dimensions: kích thước, height: chiều cao) (instruction: Listen to the audio and type in the missing word.) Please tell me the ___, length, and width.`, answer: "height" },
+		{ stage: 2, content: `C2.4: (audio: C2.4) "I will measure it soon. By the way, do you think the corners in this design might be too sharp? I once cut myself on a sharp shelf, so I’m a bit cautious now." (image: P1_C2.4) \nD2.4: (audio: D2.4) "Of course, I will round off the vertices to keep everything safe." \n[Single-choice question] (explain: vertice: đỉnh/góc) (instruction: Choose an option to fill in the blank.) A vertice of a 3D-shape means... \nOPT1: a corner of it \nOPT2: a face of it \nOPT3: the volume of it`, answer: "OPT1" },
+		{ stage: 2, content: `C2.5: (audio: C2.5) "Perfect! I will send you an email right away."`, answer: "no-question" },
+            { stage: 3, content: `C3.1: (audio: C3.1) "Hi! I'm Clark. I want to put a big fish tank in my living room. Can you help me design one?" \nD3.1: (audio: D3.1) "Hi Clark! Do you want a simple ___ shape, or something more stylish?" (image: P1_D3.1) \n[Fill] (explain: cuboid: hình hộp chữ nhật) (instruction: Listen to the audio and type in the missing word.) Do you want a simple ___ shape, or something more stylish?` , answer: "cuboid" },
+            { stage: 3, content: `C3.2: (audio: C3.2) "I think a simple cuboid shape will be the best." \nD3.2: (audio: D3.2) "Great choice. A cuboid will also be easier to measure. Do you know the ___ you want for the tank, I mean the length, width, and height?" \n[Fill] (explain: dimensions: kích thước) (instruction: Listen to the audio and type in the missing word.) Do you know the ___ you want for the tank, I mean the length, width, and height?`, answer: "dimensions" },
+            { stage: 3, content: `C3.3: (audio: C3.3) "Yes. I measured the space. The tank can be up to 1.2 meters long, 0.5 meters wide, and 0.6 meters high. Can you tell me how much water it can hold?" \n[Single-choice question] (explain: volume: thể tích) (instruction: Choose an option to fill in the blank.) We need to calculate the ___ of the tank \nOPT1: cost \nOPT2: volume \nOPT3: material`, answer: "OPT2" },
+            { stage: 3, content: `D3.3: (audio: D3.3) "Sure! I will calculate the volume for you. That tells us the capacity of the tank, which means how much water the tank can hold."`, answer: "no-question" },
+		{ stage: 3, content: `C3.4: (audio: C3.4) "Perfect! Also, I want to know how much glass I’ll need." \nD3.4: (audio: D3.4) "Good question! Do you want the fish tank to have a lid on top, or will it stay open? The top and bottom face of the tank will need to be made of thicker glass than the side faces."`, answer: "no-question" },
+		{ stage: 3, content: `C3.5: (audio: C3.5) "I want it to stay open — no lid." \nD3.5: (audio: D3.5) "Okay, then I’ll calculate the lateral surface area, which is the area of the four side faces. Then I’ll calculate the area of the bottom face separately." \n[Single-choice question] (explain: lateral surface area: diện tích xung quanh - là diện tích bốn mặt bên, không tính hai mặt đáy) (instruction: Choose the best answer for the question.) How can we calculate the lateral surface area of a cuboid? \nOPT1: we calculate the area of all six faces of the cuboid and add them up \nOPT2: we calculate the volume of the cuboid and divide by 2 \nOPT3: we calculate the area of the four faces of the cuboid (except the top and bottom ones) and add them up`, answer: "OPT3" },
+		{ stage: 3, content: `C3.6: (audio: C3.6) "Thank you so much! I’m excited to see the final design."`, answer: "no-question" },
+            { stage: 4, content: `C4.1: (audio: C4.1) "Hello, my name is Daniel. I need a tea table for my living room, and it must be modern and stable. I have seen some cube-shaped tables online, can you make that?" \nD4.1: (audio: D4.1) "Hi Daniel! Yes, I can. Here is a design option for you." \n[Single-choice question] (explain: cube-shaped: dạng hình lập phương) (instruction: Choose a design to show Daniel.) \nOPT1: (image: P1_D4.1_a) \nOPT2: (image: P1_D4.1_b) \nOPT3: (image: P1_D4.1_c)` , answer: "OPT3" },
+            { stage: 4, content: `C4.2: (audio: C4.2) "That looks good. Here are the dimensions that I have measured, I want to know the total surface area of the tea table." \n D4.2: (audio: D4.2) "Of course. If we go with a cube that is 40 centimeters on each edge, the total surface area would be 9600 centimeters squared. That includes the top, bottom, and four side faces."
+ \n[Single-choice question] (explain: total surface area: diện tích toàn phần) (instruction: Choose an option to fill in the blank.) The total surface area of a cube is... \nOPT1: sum of the areas of all its faces \nOPT2: sum of the areas of its four faces, except the top and bottom ones \nOPT3: its volume`, answer: "OPT1" },
+            { stage: 4, content: `C4.3: (audio: C4.3) "Fine. And what about the area that’s just the four sides without the top and bottom? I need that number too." \nD4.3: (audio: D4.3) "Oh, you mean the ___ surface area? That would be 6400." \n[Fill] (explain: lateral surface area: diện tích xung quanh) (instruction: Listen to the audio and type in the missing word.) Oh, you mean the ___ surface area?`, answer: "lateral" },
+            { stage: 4, content: `C4.4: (audio: C4.4) "Alright. But I want all corners smoothed. No sharp corners. I have had issues before with guests bumping into furniture. Be sure the corners are rounded." \nD4.4: (audio: D4.4) "Understood. I will round off all the ___ for safety." \n[Fill] (explain: vertices: đỉnh/góc) (instruction: Listen to the audio and type in the missing word.) I’ll round off all the ___ for safety.`, answer: "vertices" },
+		{ stage: 4, content: `[Matching] (explain: cuboid: hình hộp chữ nhật, cube: hình lập phương, volume: thể tích, lateral surface area: diện tích xung quanh) (instruction: Match the audio with its meaning.) \nhình hộp chữ nhật -> (audio: C4_a) \nhình lập phương -> (audio: C4_b) \nthể tích -> (audio: C4_c) \ndiện tích xung quanh -> (audio: C4_d)`, answer: "match" },
+		{ stage: 4, content: `[Drag in sentence] (explain: Một hình lập phương có sáu mặt, tám đỉnh, và mười hai cạnh.) (instruction: Choose appropriate words in the correct order to fill in the blanks.) A ___ has six ___, eight ___, and twelve ___.\nWORDS: cube,square,faces,edges,vertices,heights,dimensions`, answer: "cube,faces,vertices,edges" },
+           { stage: 5, content: `C5.1: (audio: C5.1) "Hi, I’m Mia. I want to design a new lamp for my bedroom. I want something with an interesting three-dimensional shape, not just a simple cuboid or cube." \n[Single-choice question] (explain: Mia không muốn một hình hộp chữ nhật hay hình lập phương nhàm chán.) (instruction: Choose the best answer to answer the question.) What shape does Mia want the faces of her new lamp to be? \nOPT1: probably square\nOPT2: probably rectangle\nOPT3: probably something more attractive than square or rectangle`, answer: "OPT3" },
+		{ stage: 5, content: `D5.1: (audio: D5.1) "Hi Mia! I can help. What kind of shape are you thinking about?" \nC5.2: (audio: C5.2) "Well… I saw a lamp online that looked like a triangle when viewed from the top. It looked really cool." (image: P2_C5.2)`, answer: "no-question" },
+		{ stage: 5, content: `D5.2: (audio: D5.2) "Ah, that sounds like a triangular prism! Its cross-section is a triangle. It’s a fun shape for a lamp." \n[Matching] (explain: triangular prism: lăng trụ tam giác, cross-section: mặt cắt, triangle: tam giác) (instruction: Match the word with its meaning.) \ntriangular prism -> lăng trụ tam giác \ncross-section -> mặt cắt \ntriangle -> tam giác`, answer: "match" },
+		{ stage: 5, content: `D5.3: (audio: D5.3) "It will have two triangle faces and three parallelogram faces, so its cross-section - which is the shape repeated throughout its length - will be a triangle." \nC5.3: (audio: C5.3) "Yes! That’s exactly it. I want something that’s both modern and a little unique." (image: P2_C5.3)`, answer: "no-question" },
+		{ stage: 5, content: `D5.4: (audio: D5.4) "Great choice. Would you like it to be a right prism? That means the side faces are rectangles and are perpendicular to the bases, like this sketch." \n[Single-choice question] (explain: right prism: hình lăng trụ đứng - là lăng trụ có các mặt bên vuông góc với đáy) (instruction: Choose a design to show Mia.) \nOPT1: (image: P2_D5.4_a) \nOPT2: (image: P2_D5.4_b) \nOPT3: (image: P2_D5.4_c)`, answer: "OPT3" },
+		{ stage: 5, content: `C5.4: (audio: C5.4) "Yes, I like that. Do you have any other suggestion?" \nD5.5: (audio: D5.5) "If you want a different version, we could try a quadrilateral prism instead. Its cross-section would be a four-sided shape, like a kite or rhombus." \n[Matching] (explain: triangular prism: lăng trụ tam giác, triangle: tam giác, quadrilateral prism: lăng trụ tứ giác, rhombus: hình thoi) (instruction: Match the shape with its name) \n(image: P2_D5.5_a) -> triangular prism \n(image: P2_D5.5_b) -> triangle \n(image: P2_D5.5_c) -> quadrilateral prism \n(image: P2_D5.5_d) -> rhombus`, answer: "match" },
+		{ stage: 5, content: `C5.5: (audio: C5.5) "That’s interesting! But I think I will choose the triangular prism I think it will match my bedroom better."\nD5.6: (audio: D5.6) "That's fine. I will send the final sketch to you soon."`, answer: "no-question" },
+
+		{ stage: 6, content: `C6.1: (audio: C6.1) "Hello! I’m Nina. I’m opening a small shop and need a shelf to display some of my products."\nD6.1: (audio: D6.1) "Hi Nina! Congratulations on your new shop. Would you like a simple rectangular shape, or something more creative?"`, answer: "no-question" },
+		{ stage: 6, content: `C6.2: (audio: C6.2) "I want something unique! Not just a boring cuboid." \nD6.2: "Then we can use the shape of a quadrilateral prism for your shelf. For example, a quadrilateral prism with a parallelogram or even a trapezoid for the ___ will give you more space and a modern design." \n[Single-choice question] (explain: cross-section: mặt cắt, a trapezoid for the cross-section: mặt cắt hình thang) (instruction: Choose an option to answer Nina) \nOPT1: cross-section\nOPT2: edges\nOPT3: vertices`, answer: "OPT1" },
+		{ stage: 6, content: `C6.3: (audio: C6.3) "That sounds good. I like the trapezoid idea. If the two trapezoid bases have the larger base facing outward, it will be easier for customers to see the products on the shelf."\n[Single-choice question] (explain: trapezoid bases: các mặt đáy là hình thang) (instruction: Choose a design that fits what Nina wants.) \nOPT1: (image: P2_C6.3_a)\nOPT2: (image: P2_C6.3_b)\nOPT3: (image: P2_C6.3_c)`, answer: "OPT2" },
+		{ stage: 6, content: `D6.3: "Here's the sketch of the quadrilateral prism design using a trapezoid cross-section. Do you have the ___ of the space where you will put this shelf?" \nC6.4: (audio: C6.4) "Yes! The space is 100 centimeters long, 35 centimeters wide, and up to 90 centimeters high." \n[Fill] (explain: dimensions: kích thước) (instruction: Read the conversation and type in the missing word.) Do you have the ___ of the space where you will put this shelf?`, answer: "dimensions" },
+		{ stage: 6, content: `D6.4: "Perfect. I will use those dimensions to calculate the ___ to check how much the shelf can hold." \n[Fill] (explain: volume: thể tích, how much the shelf can hold: chiếc kệ có thể chứa được bao nhiêu) (instruction: Read the conversation and type in the missing word.) I’ll use those dimensions to calculate the ___ to check how much the shelf can hold.`, answer: "volume" },
+		{ stage: 6, content: `D6.5: (audio: D6.5) "And I will calculate the total surface area and lateral surface area to estimate the materials needed, as I will use glass for the sides and wood for the bases." \n[Matching] (explain: volume: thể tích, total surface area: diện tích toàn phần, lateral surface area: diện tích xung quanh) (instruction: Match the word with its meaning.) \nvolume -> thể tích \ntotal surface area -> diện tích toàn phần \nlateral surface area -> diện tích xung quanh`, answer: "match" },
+		{ stage: 6, content: `C6.5: (audio: C6.5) "I love it! This will definitely make my shop look more modern. Thank you!"`, answer: "no-question" },
+
+		{ stage: 7, content: `C7.1: (audio: C7.1) "Hello, I am Cindy. I need a new packaging design for our blind box products. I don’t want a boring cube or cuboid." \nD7.1: (audio: D7.1) "How about using a prism instead of a usual cube? Maybe something with slanted sides?" (image: P2_D7.2) \n[Single-choice question] (explain: slanted sides: các cạnh nghiêng, nghĩa là không vuông góc với đáy) (instruction: Choose an option to fill in the blank.) "slanted" probably means... \nOPT1: perpendicular to the base \nOPT2: not perpendicular to the base \nOPT3: short`, answer: "OPT2" },
+		{ stage: 7, content: `C7.2: (audio: C7.2) "No, the packaging must stand firmly on shelves. And it needs to look clean and professional, so perpendicular sides will be better." \nD7.2: "Of course. We can use a ___ so that it stands firmly. For the ___, I suggest a ___. It's eye-catching, and still keeps the structure stable." \n[Drag in sentence] (explain: Ta có thể dùng một hình lăng trụ đứng tứ giác để nó có thể đứng vững. Về mặt cắt thì tôi gợi ý hình thoi.) (instruction: Choose appropriate words in the correct order to fill in the blanks.) Of course. We can use a ___ so that it stands firmly. For the ___, I suggest a ___. \nWORDS: quadrilateral right prism,cross-section,rhombus`, answer: "quadrilateral right prism,cross-section,rhombus" },
+		{ stage: 7, content: `C7.3: (audio: C7.3) "A rhombus-shaped base? Interesting. How many faces will it have?" \n[Single-choice question] (explain: hình lăng trụ tứ giác có sáu mặt) (instruction: Choose an option to answer Cindy.) (image: P2_C7.3)\nOPT1: six faces\nOPT2: eight faces\nOPT3: four faces`, answer: "OPT1" },
+		{ stage: 7, content: `D7.3: (audio: D7.3) "Six faces in total: two rhombus bases and four rectangle side faces. Since it's a right prism, the sides will be perpendicular to the base." \nC7.4: (audio: C7.4) "Sounds good. I assume you’ve calculated the volume and total surface area? The dimensions must follow our shipping rules." \n[Matching] Match the word with its meaning: \nbase -> mặt đáy \nside faces -> mặt bên \nperpendicular -> vuông góc \nvolume -> \ntotal surface area -> diện tích toàn phần \ndimension -> kích thước`, answer: "match" },
+		{ stage: 7, content: `D7.4: (audio: D7.4) "Absolutely. I’ll send you a sketch of the quadrilateral right prism packaging with a rhombus cross-section, with the dimensions and all the calculations. Please check and let me know if you would like any changes." \nC7.5: (audio: C7.5) "Good. I’ll be waiting."`, answer: "no-question" },
+		{ stage: 7, content: `[Drag in sentence] (explain: Hình lăng trụ tứ giác đứng là một dạng hình học 3D có hai mặt đáy là hình tam giác song song với nhau và bằng nhau, nối với nhau bởi ba mặt hình chữ nhật.) (instruction: Choose appropriate words in the correct order to fill in the blanks.) (image: P2_C7) \nA ___ is a 3D geometric shape with two parallel, ___ triangular ___ connected by three rectangular ___.\nWORDS: triangular right prism,congruent,bases,faces`, answer: "triangular right prism,congruent,bases,faces" },
+		{ stage: 8, content: `C8.1: (audio: C8.1) "Hey! My name is Mike. I want design a sofa set for my living room. I want a big piece and some smaller side pieces that can be moved around." \nD8.1: (audio: D8.1) "That sounds great! For the main seating unit, we can go with a cuboid shape. And for the smaller seats, how about using quadrilateral prisms?"`, answer: "no-question" },
+		{ stage: 8, content: `C8.2: (audio: C8.2) "Interesting! What kind of quadrilateral cross-section are you thinking about?" \nD8.2: (audio: D8.2) "I suggest using a mix: some with parallelogram ____, and some with rhombus." \n[Fill] (explain: cross-section: mặt cắt) (instruction: Listen to the audio and type in the missing word.) I suggest using a mix: some with parallelogram ____, and some with rhombus.`, answer: "cross-section" },
+		{ stage: 8, content: `C8.3: "I like the mix! It’ll make the room look dynamic. Can we talk about the ____? I want the big seat to fit three people and the smaller ones to be easy to move. Here are the measurements I have made." \n[Fill] (explain: dimensions: kích thước) (instruction: Read the conversation and type in the missing word.) Can we talk about the ____?`, answer: "dimensions" },
+		{ stage: 8, content: `D8.3: (audio: D8.3) "Sure, I will send you all the dimensions later. Have you thought of the material?" \nC8.4: "I’m thinking of ordering leather and foam. Can you also calculate the ___, which means sum of the area of all faces and ___ of all pieces, which tells how much space inside them?" \n[Fill] (explain: total surface area: diện tích toàn phần - là tổng diện tích của tất cả các mặt của hình, volume: thể tích) (instruction: Read the conversation and type in the missing word.) Can you also calculate the ___, which means sum of the area of all faces and ___ of all pieces, which tells how much space inside them?`, answer: "total surface area,volume" },
+		{ stage: 8, content: `D8.4: (audio: D8.4) "Absolutely. I’ll calculate the total surface area, including lateral surface area and the bases, and the volume for the cuboid and each quadrilateral prism." \nC8.5: (audio: C8.5) "Oh one more thing, will the side ___ of each small prism allow me to group them easily?" \n[Fill] (explain: side faces: các mặt bên) (instruction: Listen to the audio and type in the missing word.) Oh one more thing, will the side ___ of each small prism allow me to group them easily?`, answer: "faces" },
+		{ stage: 8, content: `D8.5: (audio: D8.5) "Yes! I’ll make sure the side faces of the prisms align neatly when placed side by side." \nC8.6: (audio: C8.6) "Thanks! I love how we’ve used different geometric shapes like cuboids, cubes, rhombus-based prisms, parallelogram-based prisms."`, answer: "no-question" },
+		{ stage: 9, content: `C9.1: (audio: C9.1) "Hey! My name is Olivia. I need help designing a work desk for my office. I want something simple." \nD9.1: "I’d love to help. We can choose a ____-shaped desk. It gives you a rectangular surface and enough space underneath." \n[Fill] (explain: cuboid-shaped: có dạng hình hộp chữ nhật) (instruction: Read the conversation and type in the missing word.) We can choose a ____-shaped desk.`, answer: "cuboid" },
+		{ stage: 9, content: `C9.2: (audio: C9.2) "Sounds good! I want drawers under the desk to store my things, maybe one on the left and one on the right?" \nD9.2: (audio: D9.2) "Great idea. How about adding two cube-shaped drawers?" \n[Single-choice question] (explain: cube-shaped: có dạng hình lập phương, nghĩa là có các mặt hình vuông) (instruction: Choose an option to fill in the blank.) The faces of each drawer will be... \nOPT1: squares \nOPT2: rectangles \nOPT3: ovals `, answer: "OPT1" },
+		{ stage: 9, content: `C9.3: "I like that. What about the ___?" \nD9.3: (audio: D9.3) "For the desk, how about 120 cm long, 60 cm wide, 70cm high, and 3 cm for the surface thickness? For the drawers, each could be 40 cm on each side." \n[Fill] (explain: dimensions: kích thước) (instruction: Read the conversation and type in the missing word.) What about the ___?`, answer: "dimensions" },
+		{ stage: 9, content: `C9.4: "Sounds good. Could you also calculate the ___ of the desk and the two drawers? I want to check the material cost." \nD9.4: (audio: D9.4) "Sure! I’ll add up the areas of all the faces of the desk and both cube-shaped drawers so we know how much material we’ll need." \n[Fill] (explain: total surface area: diện tích toàn phần, là tổng diện tích của tất cả các mặt) (instruction: Read the conversation and type in the missing word.) Could you also calculate the ___ of the desk and the two drawers?`, answer: "total surface area " },
+		{ stage: 9, content: `C9.5: "Also, could you let me know the ___ of the drawers too? I just want to estimate how much things I can put in them." \n[Fill] (explain: volume: thể tích) (instruction: Read the conversation and type in the missing word.) Also, could you let me know the ___ of the drawers too?`, answer: "volume" },
+		{ stage: 9, content: `D9.5: (audio: D9.5) "No problem! I’ll calculate the volume of both drawers. Let’s check out this sketch." \n[Single-choice question] (explain: chiếc bàn dạng hình hộp chữ nhật có hai ngăn kéo hình lập phương) (instruction: Choose a design to show Olivia.) \nOPT1: (image: P3_D9.5_a)\nOPT2: (image: P3_D9.5_b)\nOPT3: (image: P3_D9.5_c)`, answer: "OPT1" },
+		{ stage: 9, content: `C9.6: "Awesome. I like how it’s a mix of cuboid and ___ shapes, and I love how the drawers are congruent." \n[Fill] (explain: cuboid: hình lập phương) (instruction: Read the conversation and type in the missing word.) I like how it’s a mix of cuboid and ___ shapes, and I love how the drawers are congruent.`, answer: "cube" },
+		{ stage: 9, content: `(image: P3_C9_b) \n[Fill] (instruction:Type in the missing word to complete the translation.) Hình lập phương là một hình hộp chữ nhật đặc biệt, nơi các cạnh đều có độ dài bằng nhau. = A cube is a special type of cuboid where all ___ have the same length.`, answer: "edges" },
+		{ stage: 9, content: `(image: P3_C9_c) \n[Fill] (instruction: Type in the missing word to complete the translation.) Một hình lập phương có sáu mặt hình vuông. = A cube has six square ___.`, answer: "faces" },
+		{ stage: 9, content: `(image: P3_C9_d) \n[Fill] (instruction: Type in the missing word to complete the translation.) Một hình lăng trụ tam giác được tạo thành bởi hai mặt tam giác và ba mặt hình bình hành. = A ___ ___ is made up of two faces that are triangles and three faces that are parallelograms.`, answer: "triangular,prism" },
+		{ stage: 9, content: `(image: P3_C9_e) \n[Fill] (instruction: Type in the missing word to complete the translation.) Hình hộp chữ nhật là một hình lăng trụ tứ giác đặc biệt với mặt cắt hình chữ nhật = A cuboid is a special type of ___ ___ with rectangular cross-section.`, answer: "quadrilateral,prism" }
+                  ];
+
+        // --- DOM Elements ---
+        const screens = {
+            A: document.getElementById('screen-A'),
+            B: document.getElementById('screen-B'),
+            C: document.getElementById('screen-C'),
+            D: document.getElementById('screen-D'),
+            E: document.getElementById('screen-E'),
+        };
+        const coinTotalEl = document.getElementById('coin-total');
+        const xpTotalEl = document.getElementById('xp-total');
+        const rankDisplayEl = document.getElementById('rank-display');
+        const designerCharEl = document.getElementById('designer-char');
+        const mapPathContainer = document.querySelector('.path-container');
+        const mapStartBtn = document.getElementById('map-start-btn');
+// --- Fresh session reset: mỗi tab mới = ván mới ---
+(function hardResetOnEveryLoad() {
+  try {
+    // Nếu bạn còn lưu thêm key khác, xoá tại đây luôn
+    localStorage.removeItem('completedStages');
+    // tuỳ chọn: dọn sessionStorage để tránh giữ cờ cũ
+    sessionStorage.clear();
+  } catch (e) {}
+})();
+const gotoBtn = document.getElementById('goto-current-btn');
+if (gotoBtn) {
+  gotoBtn.addEventListener('click', () => {
+    focusOnStage(gameState.currentStage);
+  });
+}
+const mapReviewBtn = document.getElementById('map-review-btn');
+if (mapReviewBtn && !mapReviewBtn._wired) {
+  mapReviewBtn._wired = true;
+  mapReviewBtn.addEventListener('click', () => {
+    if (reviewStageNumber != null) {
+      isReviewMode = true;
+      // vào luôn screen B và chạy stage được chọn để ôn
+      startStage(reviewStageNumber);
+      showScreen('B');
+      // ẩn nút review trên map
+      mapReviewBtn.style.display = 'none';
+    }
+  });
+}
+
+        // --- 2. MAP (SCREEN A) LOGIC ---
+// === đặt ở ngoài setupMap (phần cấu hình global) ===
+
+// Kích thước tham chiếu
+const STOP_SIZE   = 64;  // px, stop_point_* là 64x64
+const DESIGNER_H  = 80;  // px, #designer-char đang 80x80
+const FOOT_OVERLAP = 4;  // chồng chân xuống mặt coin 1 chút
+// --- Completed stages persistence ---
+function getCompletedStages() {
+  try { return JSON.parse(localStorage.getItem('completedStages') || '[]'); }
+  catch { return []; }
+}
+function setCompletedStages(list) {
+  localStorage.setItem('completedStages', JSON.stringify(Array.from(new Set(list)).sort((a,b)=>a-b)));
+}
+function markStageCompleted(stage) {
+  const cur = getCompletedStages();
+  if (!cur.includes(stage)) {
+    cur.push(stage);
+    setCompletedStages(cur);
+  }
+}
+function revealProduct(stage) {
+  const el = document.getElementById(`product-${stage}`);
+  if (el) el.style.display = ''; // hiện lên
+}
+
+function placeDesignerAtStopTopY(stopTopY) {
+  const desiredBottom = stopTopY + STOP_SIZE * 0.55 + FOOT_OVERLAP;
+  const top = desiredBottom - DESIGNER_H;
+  // căn giữa theo path (designer 60px rộng)
+  designerCharEl.style.top  = `${Math.round(top)}px`;
+  designerCharEl.style.left = 'calc(50% - 30px)';
+}
+// Căn camera theo Y tuỳ ý (giống focusOnStage nhưng theo y tuyệt đối)
+function focusOnY(y) {
+  const mapContentEl = document.getElementById('map-content');
+  const container    = document.querySelector('.path-container');
+  const viewH        = mapContentEl.clientHeight;
+  const totalH       = container.offsetHeight;
+
+  let target = y - (viewH / 2);
+  target = Math.max(0, Math.min(target, totalH - viewH));
+
+  mapContentEl.scrollTo({ top: target, behavior: 'smooth' });
+}
+
+
+// Move designer đến một toạ độ TOP tuyệt đối (px) với transition hiện có
+function moveDesignerToTop(topPx, cb) {
+  mapStartBtn.style.display = 'none';         // khoá nút trong lúc chạy
+  mapStartBtn.disabled = true;
+
+  const onDone = () => {
+    designerCharEl.removeEventListener('transitionend', onDone);
+    clearTimeout(moveDesignerToTop._fallback);
+    if (typeof cb === 'function') cb();
+  };
+  designerCharEl.addEventListener('transitionend', onDone);
+  // fallback
+  clearTimeout(moveDesignerToTop._fallback);
+  moveDesignerToTop._fallback = setTimeout(onDone, 1700);
+
+  // kích hoạt chuyển động
+  requestAnimationFrame(() => {
+    void designerCharEl.offsetHeight; // force reflow
+    designerCharEl.style.top = `${Math.round(topPx)}px`;
+    designerCharEl.style.left = 'calc(50% - 30px)'; // giữ giữa đường
+  });
+}
+
+// Tính top hợp lý để “đứng cạnh rương” rồi di chuyển đến đó
+function moveToChestOfStage(sectionEndStage, cb) {
+  const chest = document.getElementById(`chest-${sectionEndStage}`);
+  if (!chest) { cb && cb(); return; }
+
+  // y của rương (theo style top bạn đã set)
+  const chestTop = parseFloat(chest.style.top) || 0;
+
+  // Cho designer đứng ngay phía trên rương một chút (đẹp hơn)
+  // Designer cao ~80px; mình canh để chân chạm đất gần tâm rương.
+  const targetTop = chestTop - 10;
+
+  // focus camera về khu vực rương trước khi chạy
+  focusOnY(chestTop);
+
+  moveDesignerToTop(targetTop, cb);
+}
+
+       function setupMap() {
+  // reset path + gắn lại nhân vật
+  mapPathContainer.innerHTML = '<div class="path-line"></div>';
+  mapPathContainer.appendChild(designerCharEl);
+  const SECTION_FIRST_OFFSET = 60; // dịch xuống bao nhiêu px cho stage đầu mỗi phần
+
+  // khoảng cách dọc giữa các điểm dừng
+  let currentY = 250;     // stage 1
+  const GAP_Y  = 250;     // khoảng cách dọc giữa các stage
+
+  // màu của stop
+  const colorOfStage = (s) => {
+    if ([4, 7, 9].includes(s)) return 'star';
+    if ([1, 2, 3].includes(s)) return 'orange';
+    if ([5, 6].includes(s))    return 'yellow';
+    if (s === 8)               return 'green';
+    return 'orange';
+  };
+
+  // Meta cho title các phần
+  // - Title phần 1 vẽ thủ công ở đầu
+  // - Khi gặp stage 4 → vẽ title phần 2
+  // - Khi gặp stage 7 → vẽ title phần 3
+  const nextSectionMeta = {
+    4: { title: 'Triangular & Quadrilateral Right Prism', color: 'yellow' },
+    7: { title: 'Comprehensive Challenges',               color: 'green'  },
+  };
+
+  // === Title phần 1 (đặt ở trên stage 1 một chút) ===
+  const title1 = document.createElement('div');
+  title1.className = 'section-title title-orange';
+  title1.textContent = 'Cuboid and Cube';
+  // stage1 currentY=250 → cho title ở cao hơn ~80px
+  title1.style.cssText = `position:absolute;left:20px;right:20px;top:${currentY - 80}px; z-index:5;`;
+  mapPathContainer.appendChild(title1);
+
+  for (let stage = 1; stage <= 9; stage++) {
+    const kind = colorOfStage(stage);
+    let stageTop = currentY;
+  if (stage === 1 || stage === 5 || stage === 8) {
+    stageTop += SECTION_FIRST_OFFSET;
+  }
+    // ---- STOP POINT ----
+    const stopImg = document.createElement('img');
+    stopImg.style.position = 'absolute';
+    stopImg.style.left = '50%';
+    stopImg.style.transform = 'translateX(-50%)';
+   stopImg.style.top = `${stageTop}px`;
+    stopImg.style.width = '64px';
+    stopImg.style.height = '64px';
+    stopImg.style.zIndex = '7';
+    stopImg.dataset.stage = String(stage);
+    stopImg.src = `${IMAGE_BASE}stop_point_gray.png`;
+    stopImg.alt = 'Stop (gray)';
+    // gắn id để lát nữa đổi màu theo stage
+    stopImg.id = `stop-${stage}`;
+    
+    stopImg.onerror = () => {
+      stopImg.src = `assets/images/${encodeURIComponent(kind.toUpperCase())}.png`;
+    };
+    mapPathContainer.appendChild(stopImg);
+    stopImg.addEventListener('click', () => handleStopClick(stage));
+
+    // lưu toạ độ stage
+    gameState.stagePositions[stage] = stageTop;
+
+    // ---- Cụm client + product (so le trái/phải) ----
+    const infoEl = document.createElement('div');
+    const sideClass = (stage % 2 === 0) ? 'side-left' : 'side-right';
+    infoEl.className = `stage-info ${sideClass}`;
+    infoEl.id = `info-${stage}`;
+    infoEl.style.top = `${stageTop + 12}px`;
+    infoEl.innerHTML = `
+      <img src="${IMAGE_BASE}client_${stage}.png" alt="Client ${stage}" class="client-char"
+           onerror="this.onerror=null;this.src='${IMAGE_BASE}client_default.png'">
+      <img id="product-${stage}" src="${IMAGE_BASE}product_${stage}.png" alt="Product ${stage}" class="product-icon" style="display:none"
+           onerror="this.onerror=null;this.src='${IMAGE_BASE}product_default.png'">
+    `;
+    mapPathContainer.appendChild(infoEl);
+
+    // hiện product nếu stage đã hoàn thành trước đó
+    const completed = getCompletedStages();
+    const prodEl = document.getElementById(`product-${stage}`);
+    if (completed.includes(stage)) prodEl.style.display = '';
+
+    // ---- Nếu là stage kết thúc phần (4,7,9) → vẽ rương ----
+    if ([4, 7, 9].includes(stage)) {
+      const chest = document.createElement('img');
+      chest.className = 'treasure-chest';
+      chest.id = `chest-${stage}`;
+      // đặt rương ở giữa khoảng sau stage này
+      chest.style.position = 'absolute';
+      chest.style.left = '50%';
+      chest.style.transform = 'translateX(-50%)';
+      chest.style.top = `${currentY + GAP_Y / 2 - 35}px`;
+      chest.style.zIndex = '6';
+      if (stage === 9) {
+  chest.dataset.isEndChest = '1';
+  chest.src = `${IMAGE_BASE}treasure_chest_end.png`;
+} else {
+  chest.src = `${IMAGE_BASE}treasure_chest.png`;
+}
+chest.onerror = () => { chest.src = 'assets/images/treasure_chest.png'; };
+      mapPathContainer.appendChild(chest);
+
+      // ---- Sau rương mới vẽ title phần kế (chỉ cho 4 và 7) ----
+      const meta = nextSectionMeta[stage];
+      if (meta) {
+        const title = document.createElement('div');
+        title.className = `section-title title-${meta.color}`;
+        title.textContent = meta.title;
+        title.style.cssText = `
+          position:absolute;left:20px;right:20px;
+          top:${currentY + GAP_Y / 2 + 50}px; z-index:5;
+        `;
+        mapPathContainer.appendChild(title);
+      }
+    }
+
+    // tăng Y cho stage tiếp theo
+    currentY += GAP_Y;
+  }
+  // sau for (let stage=1; stage<=9; stage++) { ... }
+const lastChest = document.getElementById('chest-9');
+if (lastChest) {
+  const bottom = parseFloat(lastChest.style.top) + lastChest.offsetHeight;
+  // cộng thêm một chút padding
+  mapPathContainer.style.height = (bottom + 120) + 'px';
+}
+
+  // đặt vị trí ban đầu & intro
+  setInitialPlayerPositionForIntro();
+  updateUI();
+  showIntro();
+}
+
+// Trả về tên file ảnh khi "highlight" (đổi màu) theo stage
+function getHighlightedStopSrc(stage) {
+  // mapping màu như yêu cầu
+  if ([4, 7, 9].includes(stage)) return `${IMAGE_BASE}star.png`;                  // VIP
+  if ([1, 2, 3].includes(stage)) return `${IMAGE_BASE}stop_point_orange.png`;    // 1-3
+  if ([5, 6].includes(stage))    return `${IMAGE_BASE}stop_point_yellow.png`;    // 5-6
+  if (stage === 8)               return `${IMAGE_BASE}stop_point_green.png`;     // 8
+  return `${IMAGE_BASE}stop_point_orange.png`;                                   // fallback
+}
+
+// Đổi ảnh stop của stage hiện tại từ xám -> màu
+function highlightStop(stage) {
+  const img = document.getElementById(`stop-${stage}`);
+  if (!img) return;
+  img.src = getHighlightedStopSrc(stage);
+  img.alt = `Stop ${stage} (active)`;
+}
+
+        
+        function setInitialPlayerPositionForIntro() {
+  designerCharEl.style.transition = 'none';
+  designerCharEl.style.top  = `${INTRO_POS.top}px`;
+  designerCharEl.style.left = `calc(${INTRO_POS.leftPct}% - 40px)`;
+}
+
+        function moveToNextStage() {
+  mapStartBtn.disabled = true;
+  mapStartBtn.style.display = 'block';
+
+  const y = gameState.stagePositions[gameState.currentStage];
+
+  // Tính vị trí top đích (giống placeDesignerAtStopTopY)
+  const desiredBottom = y + STOP_SIZE * 0.55 + FOOT_OVERLAP;
+  const targetTop     = Math.round(desiredBottom - DESIGNER_H);
+  const curTop        = parseInt(designerCharEl.style.top || '0', 10);
+
+  // Nếu đã ở đúng vị trí (không có chuyển động) → mở nút luôn để tránh “đứng”
+  if (curTop === targetTop) {
+    focusOnStage(gameState.currentStage);
+    mapStartBtn.disabled = false;
+    return;
+  }
+
+  // Bắt buộc trình duyệt "nhận" 1 lượt layout rồi mới đặt top để transition chạy
+  requestAnimationFrame(() => {
+    // force reflow
+    void designerCharEl.offsetHeight;
+    placeDesignerAtStopTopY(y);
+  });
+
+  // Phao an toàn: nếu vì lý do nào đó transitionend không bắn, vẫn mở nút sau 1.7s
+  clearTimeout(moveToNextStage._fallbackTimer);
+  moveToNextStage._fallbackTimer = setTimeout(() => {
+    arriveAtStage();
+  }, 1700);
+}
+
+
+
+        function arriveAtStage() {
+  mapStartBtn.disabled = false;
+  mapStartBtn.style.display = 'block';
+  if (mapReviewBtn) mapReviewBtn.style.display = 'none';
+
+  // ✅ tô màu stop point hiện tại
+  highlightStop(gameState.currentStage);
+
+  // đảm bảo căn giữa khi dừng
+  focusOnStage(gameState.currentStage);
+}
+
+   
+        designerCharEl.addEventListener('transitionend', arriveAtStage);
+	setTimeout(() => {
+  designerCharEl.style.transition = 'top 1.5s ease-in-out';
+  arriveAtStage();
+  focusOnStage(gameState.currentStage);
+  highlightStop(gameState.currentStage); // <— thêm dòng này
+}, 100);
+
+        function updateUI() {
+            coinTotalEl.textContent = gameState.totalCoins;
+            xpTotalEl.textContent = gameState.totalXp;
+            rankDisplayEl.textContent = gameState.rank;
+        }
+
+        mapStartBtn.addEventListener('click', () => {
+            if (mapStartBtn.disabled) return;
+            mapStartBtn.style.display = 'none';
+            startStage(gameState.currentStage);
+        });
+
+        // --- 3. CONVERSATION (SCREEN B) LOGIC ---
+        let onFeedbackContinue = () => {};
+        let currentStageData = [];
+        let currentScreenIndex = 0;
+        let wrongAnswers = [];
+        let isRetrying = false;
+        let selectedOption = null;
+
+        // Centralized handler for the feedback "Continue" button
+        document.getElementById('feedback-continue-btn').addEventListener('click', () => {
+  const popup = document.getElementById('feedback-popup');
+  popup.classList.remove('show');
+
+  // ✅ nếu đang retry & trả lời sai → ở lại màn hiện tại → hiện lại Submit
+  if (window.__SHOW_SUBMIT_ON_FEEDBACK_CLOSE__) {
+    const submitBtn = document.getElementById('submit-btn');
+    submitBtn.disabled = false;
+    submitBtn.style.display = 'block';
+    window.__SHOW_SUBMIT_ON_FEEDBACK_CLOSE__ = false;
+  }
+
+  // tiếp tục flow (qua câu khác / review / v.v.)
+  onFeedbackContinue();
+});
+
+
+        function startStage(stageNumber) {
+            currentStageData = storyboardData.filter(item => item.stage === stageNumber);
+            currentScreenIndex = 0;
+            wrongAnswers = [];
+            isRetrying = false;
+            
+            document.getElementById('conversation-area').innerHTML = '';
+            
+            showScreen('B');
+            displayCurrentScreen();
+        }
+        
+        function displayCurrentScreen() {
+  // 1) DOM refs (lấy TRƯỚC khi dùng)
+  const conversationArea = document.getElementById('conversation-area');
+  const mediaArea        = document.getElementById('dialogue-extra-media') || document.getElementById('media-area');
+  const questionArea     = document.getElementById('question-area');
+  const submitBtn        = document.getElementById('submit-btn');
+  const continueBtn      = document.getElementById('continue-btn');
+   const popup = document.getElementById('feedback-popup');
+  if (popup) popup.classList.remove('show','correct','incorrect');
+
+  submitBtn.disabled = false;
+  continueBtn.disabled = false;
+
+  conversationArea.innerHTML = '';
+  if (mediaArea)   mediaArea.innerHTML = '';
+  questionArea.innerHTML = '';
+  submitBtn.style.display = 'none';
+  continueBtn.style.display = 'none';
+  // 2) Lấy dữ liệu màn hiện tại (✅ đúng biến)
+  const screenData = getActiveQuestion();
+if (!screenData) {
+  if (isRetrying) {
+    // đã hết câu review → kết thúc
+    isRetrying = false;
+    completeStage();
+  }
+  return;
+}
+
+  // 3) Dọn UI
+  conversationArea.innerHTML = '';
+  mediaArea && (mediaArea.innerHTML = '');
+  questionArea.innerHTML = '';
+  submitBtn.style.display = 'none';
+  continueBtn.style.display = 'none';
+
+  // 4) RENDER THOẠI
+const { dialogue } = splitDialogueAndQ(screenData.content || '');
+const lines = String(dialogue || '').split('\n').map(s => s.trim()).filter(Boolean);
+const lineRe = /^([CD])\d+\.\d+:\s*(?:\(audio:\s*([^)]+)\)\s*)?(.+)$/i;
+
+// avatar client theo stage: client_1_face, client_2_face, ...
+const stageNum = currentStageData?.[0]?.stage || gameState.currentStage;
+const clientFaceKey = `client_${stageNum}_face`;
+
+for (const line of lines) {
+  const m = line.match(lineRe);
+  if (!m) continue;
+
+  const who      = m[1].toUpperCase() === 'C' ? 'Client' : 'Designer';
+  const audioKey = (m[2] || '').trim();
+  const text     = (m[3] || '').trim();
+
+  const avatarKey = (who === 'Client') ? clientFaceKey : 'designer_face';
+
+  const el = createDialogueElement(
+    who,
+    text,
+    who === 'Designer',
+    audioKey,
+    avatarKey
+  );
+  conversationArea.appendChild(el);
+}
+
+// Sau khi render các bong bóng thoại:
+const dmeta = extractMeta(dialogue);  // tái dùng regex (image: ...) đã có
+if (mediaArea) {
+  mediaArea.innerHTML = '';
+  if (dmeta.images && dmeta.images.length) {
+    dmeta.images.forEach((key) => {
+      const card = document.createElement('div');
+      card.className = 'dialogue-media-card';
+      card.innerHTML = `
+        <img src="assets/images/${key}.png"
+             alt="${key}"
+             onerror="this.onerror=null;this.src='assets/images/placeholder.png'">
+      `;
+      mediaArea.appendChild(card);
+    });
+  }
+}
+
+
+  // 5) PARSE & RENDER CÂU HỎI
+  const parsed = parseQuestionBlock(screenData.content, screenData.answer);
+window.__CURRENT_PARSED_FOR_EVENTS__ = parsed;   // lưu dùng lại
+window.__CURRENT_PARSED_QUESTION__ = { explain: parsed?.explain || '' };
+  const hasQuestion =
+    parsed &&
+    (
+      (parsed.options && parsed.options.length) ||
+      (parsed.words && parsed.words.length)     ||
+      (parsed.pairs && parsed.pairs.length)     ||
+      parsed.questionText || parsed.stem
+    );
+
+  if (hasQuestion) {
+    questionArea.style.display = '';
+    renderQuestion(parsed); // sẽ hiện text câu hỏi + OPT/WORDS/PAIR…
+    addQuestionEventListeners();
+    submitBtn.style.display   = (parsed.type && /matching/i.test(parsed.type)) ? 'none' : 'block';
+    continueBtn.style.display = 'none';
+  } else {
+    questionArea.style.display = 'none';
+    submitBtn.style.display    = 'none';
+    continueBtn.style.display  = 'block';
+  }
+
+  // 6) Cập nhật progress (nếu bạn muốn)
+  updateProgressBar && updateProgressBar();
+}
+
+function renderDialogueHTML(content, audioKey) {
+  const safeText = stripParenTags(content);
+
+  // Tách thành token và GIỮ LẠI khoảng trắng bằng nhóm bắt ().
+  const tokens = safeText.split(/(\s+)/);
+
+  // Render: token là khoảng trắng => trả về y nguyên; token là từ => bọc <span>
+  const textHtml = tokens.map(t => {
+    if (t.trim() === '') return t;         // giữ y nguyên khoảng trắng
+    return `<span>${t}</span>`;
+  }).join('');
+
+  // Đặt icon loa ngay TRƯỚC chữ đầu tiên (inline trong .text-content)
+  const audioBtn = audioKey
+    ? `<img src="assets/images/speaker_icon.png"
+            class="speaker-icon"
+            data-audio="${audioKey}"
+            alt="🔊">`
+    : '';
+
+  return `<div class="text-content">${audioBtn}${textHtml}</div>`;
+}
+
+
+
+function handleStopClick(stage) {
+  // cuộn camera tới stage được bấm
+  focusOnStage(stage);
+
+  const completed = getCompletedStages();
+
+  // đang ở stage hiện tại → hiển thị Start, ẩn Review
+  if (stage === gameState.currentStage) {
+    if (mapReviewBtn) mapReviewBtn.style.display = 'none';
+    if (mapStartBtn)  mapStartBtn.style.display  = 'block';
+    return;
+  }
+
+  // nếu stage đã hoàn thành → cho phép Review
+  if (completed.includes(stage)) {
+    reviewStageNumber = stage;
+    if (mapStartBtn)  mapStartBtn.style.display  = 'none';
+    if (mapReviewBtn) mapReviewBtn.style.display = 'block';
+  } else {
+    // stage chưa mở khoá → không cho start/review
+    if (mapReviewBtn) mapReviewBtn.style.display = 'none';
+    if (mapStartBtn)  mapStartBtn.style.display  = 'none';
+  }
+}
+// helper: đường dẫn ảnh avatar
+// Trả về đường dẫn ảnh đúng đuôi .png trong assets/images/
+// đường dẫn ảnh avatar
+function avatarSrcFromKey(key){
+  return `assets/images/${key}.png`;
+}
+
+// Tạo 1 dòng thoại có avatar + bong bóng
+function createDialogueElement(speaker, content, isRight, audioKey = '', avatarKey = 'client_1_face'){
+  const row = document.createElement('div');
+  row.className = `speech-row ${speaker.toLowerCase()}`; // 'client' | 'designer'
+
+  // avatar
+  const avatar = document.createElement('div');
+  avatar.className = 'speech-avatar';
+  avatar.innerHTML = `<img src="${avatarSrcFromKey(avatarKey)}" alt="${speaker}">`;
+
+  // bong bóng: GÁN class đúng với CSS (.speech-bubble.designer|client)
+  const bubble = document.createElement('div');
+  bubble.className = `speech-bubble ${isRight ? 'designer' : 'client'}`;
+
+  // nội dung bong bóng: dùng renderer để có span từ vựng + icon loa
+  const inner = document.createElement('div');
+  inner.innerHTML = renderDialogueHTML(content, audioKey);
+  bubble.appendChild(inner);
+
+  // xếp trái/phải
+  if (speaker.toLowerCase() === 'client') {
+    row.appendChild(avatar);
+    row.appendChild(bubble);
+  } else {
+    row.appendChild(bubble);
+    row.appendChild(avatar);
+  }
+
+  // đánh dấu các từ/cụm có nghĩa (để click hiện tooltip)
+  const textEl = inner.querySelector('.text-content');
+  if (textEl) {
+    decorateClickableWords(textEl);
+    groupClickablePhrases(textEl);
+  }
+
+  return row;
+}
+
+
+
+
+        function addQuestionEventListeners() {
+            const parsed = window.__CURRENT_PARSED_FOR_EVENTS__ || {};
+            // Single choice
+            document.querySelectorAll('.option-btn').forEach(btn => {
+                btn.onclick = () => {
+                    document.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+                    btn.classList.add('selected');
+                }
+            });
+
+            // Drag and Drop
+            const draggables = document.querySelectorAll('.drag-word');
+            const dropTargets = document.querySelectorAll('.drop-target');
+            const wordBank = document.querySelector('.word-bank');
+
+            draggables.forEach(draggable => {
+                draggable.addEventListener('dragstart', () => draggable.classList.add('dragging'));
+                draggable.addEventListener('dragend', () => draggable.classList.remove('dragging'));
+            });
+
+            const handleDragOver = e => e.preventDefault();
+            const handleDrop = (e) => {
+                e.preventDefault();
+                const draggingElement = document.querySelector('.dragging');
+                if (!draggingElement) return;
+                const target = e.target.closest('.drop-target, .word-bank');
+                if (target) {
+                    if (target.classList.contains('drop-target') && target.children.length > 0) return;
+                    target.appendChild(draggingElement);
+                }
+            };
+            
+            if (wordBank) wordBank.addEventListener('dragover', handleDragOver);
+            if (wordBank) wordBank.addEventListener('drop', handleDrop);
+            dropTargets.forEach(target => {
+                target.addEventListener('dragover', handleDragOver);
+                target.addEventListener('drop', handleDrop);
+            });
+
+            // Matching
+            const matchingPairs = document.querySelectorAll('.matching-pair');
+            let selectedLeft = null;
+            let selectedRight = null;
+
+            matchingPairs.forEach(pair => {
+                pair.addEventListener('click', (e) => {
+                    const clicked = e.currentTarget;
+                    if (clicked.classList.contains('correct')) return;
+
+                    const isLeft = clicked.parentElement && clicked.parentElement.previousElementSibling === null;
+                    
+                    if (isLeft) {
+                        if (selectedLeft) selectedLeft.classList.remove('selected');
+                        selectedLeft = clicked;
+                        selectedLeft.classList.add('selected');
+                    } else {
+                        if (selectedRight) selectedRight.classList.remove('selected');
+                        selectedRight = clicked;
+                        selectedRight.classList.add('selected');
+                    }
+
+                    if (selectedLeft && selectedRight) {
+                        if (selectedLeft.dataset.pairId === selectedRight.dataset.pairId) {
+                            selectedLeft.classList.add('correct');
+                            selectedRight.classList.add('correct');
+                            selectedLeft.classList.remove('selected');
+                            selectedRight.classList.remove('selected');
+                            selectedLeft = null;
+                            selectedRight = null;
+                            
+                            // Check for completion
+                            const allCorrect = Array.from(matchingPairs).every(p => p.classList.contains('correct'));
+                            if (allCorrect) {
+                                document.getElementById('submit-btn').style.display = 'block';
+                            }
+                        } else {
+                            selectedLeft.classList.add('incorrect');
+                            selectedRight.classList.add('incorrect');
+                            const tempLeft = selectedLeft;
+                            const tempRight = selectedRight;
+                            setTimeout(() => {
+                                tempLeft.classList.remove('incorrect', 'selected');
+                                tempRight.classList.remove('incorrect', 'selected');
+                            }, 1000);
+                            selectedLeft = null;
+                            selectedRight = null;
+                        }
+                    }
+                });
+            });
+	const reorderWords = document.querySelectorAll('.reorder-word');
+            const answerArea = document.getElementById('reorder-answer-area');
+            const reorderWordBank = document.getElementById('reorder-word-bank-area');
+            
+            reorderWords.forEach(word => {
+                word.addEventListener('click', (e) => {
+                    const clickedWord = e.target;
+                    if (clickedWord.parentElement === reorderWordBank) {
+                        answerArea.appendChild(clickedWord);
+                    } else {
+                        reorderWordBank.appendChild(clickedWord);
+                    }
+                });
+            });
+            // ==== Drag in sentence – kéo thả ====
+if (parsed.type && /drag.?in.?sentence/i.test(parsed.type)) {
+  let dragged = null;
+
+  // word chips
+  document.querySelectorAll('.drag-word').forEach(el => {
+    el.addEventListener('dragstart', (e) => {
+      dragged = el;
+      setTimeout(() => el.classList.add('dragging'), 0);
+    });
+    el.addEventListener('dragend', () => {
+      dragged = null;
+      el.classList.remove('dragging');
+    });
+  });
+  // Fallback: click để điền vào blank đầu tiên còn trống / trả về bank
+if (parsed.type && /drag.?in.?sentence/i.test(parsed.type)) {
+  const bank = document.getElementById('drag-word-bank');
+  const blanks = () => Array.from(document.querySelectorAll('.drop-target'));
+
+  // bấm vào chip -> nhảy vào blank trống đầu tiên, hoặc nếu chip đang nằm trong blank thì trả về bank
+  document.querySelectorAll('.drag-word').forEach(chip => {
+    chip.addEventListener('click', () => {
+      const parentIsBlank = chip.parentElement && chip.parentElement.classList.contains('drop-target');
+      if (parentIsBlank) {
+        bank.appendChild(chip);
+        return;
+      }
+      const firstEmpty = blanks().find(b => !b.querySelector('.drag-word'));
+      if (firstEmpty) {
+        firstEmpty.textContent = ''; // xoá placeholder
+        firstEmpty.appendChild(chip);
+      }
+    });
+  });
+
+  // bấm vào blank đã có chip -> trả chip về bank
+  document.querySelectorAll('.drop-target').forEach(b => {
+    b.addEventListener('click', () => {
+      const chip = b.querySelector('.drag-word');
+      if (chip) bank.appendChild(chip);
+    });
+  });
+}
+
+  // blank targets
+  document.querySelectorAll('.drop-target').forEach(target => {
+    target.addEventListener('dragover', (e) => { e.preventDefault(); target.classList.add('over'); });
+    target.addEventListener('dragleave', () => target.classList.remove('over'));
+    target.addEventListener('drop', () => {
+      target.classList.remove('over');
+      if (!dragged) return;
+      // nếu target đã có chữ, trả chữ cũ về bank
+      if (target.firstChild) {
+        const old = target.firstChild;
+        document.getElementById('drag-word-bank').appendChild(old);
+      }
+      target.textContent = ''; // xoá text placeholder
+      target.appendChild(dragged);
+    });
+  });
+
+  // cho phép kéo chip từ blank trả về bank
+  const bank = document.getElementById('drag-word-bank');
+  bank.addEventListener('dragover', e => e.preventDefault());
+  bank.addEventListener('drop', () => {
+    if (dragged) bank.appendChild(dragged);
+  });
+}
+
+// ==== Reorder sentence – click để chuyển qua lại ====
+if (parsed.type && /reorder.?sentence/i.test(parsed.type)) {
+  const ans  = document.getElementById('reorder-answer-area');
+  const bank = document.getElementById('reorder-word-bank-area');
+
+  const wire = (chip) => {
+    chip.addEventListener('click', () => {
+      const parentIsBank = chip.parentElement === bank;
+      if (parentIsBank) {
+        ans.appendChild(chip);
+      } else {
+        bank.appendChild(chip);
+      }
+    });
+  };
+  document.querySelectorAll('.reorder-word').forEach(wire);
+}
+
+        }
+       function getActiveQuestion() {
+  if (isRetrying) {
+    // đang ở mode làm lại => lấy từ wrongAnswers
+    return wrongAnswers[currentScreenIndex] || null;
+  } else {
+    // đang chơi bình thường => lấy từ currentStageData
+    return currentStageData[currentScreenIndex] || null;
+  }
+}
+
+
+function handleSubmit(e) {
+  e?.preventDefault?.();
+  const q = getActiveQuestion();
+
+  if (!q) {
+    console.warn('No active question in current mode');
+    // optional: báo lỗi nhẹ cho user
+    // showFeedback('Oops', 'Question not ready');
+    return;
+  }
+
+  // … đọc đáp án user, so sánh với q.answer, chấm điểm …
+}
+
+        function handleSubmit() {
+             const parsed = window.__CURRENT_PARSED_FOR_EVENTS__ || {}; // ✅ luôn có parsed
+  const q = getActiveQuestion();
+  if (!q || typeof q.answer === 'undefined') {
+    console.warn('No active question or missing answer', q);
+    return;
+  }
+  const correctAnswer = q.answer;
+
+  let isCorrect = false;
+
+            const questionArea = document.getElementById('question-area');
+            const fillBlankInputs = questionArea.querySelectorAll('.fill-blank-input');
+            const singleChoiceSelected = questionArea.querySelector('.option-btn.selected');
+            const dropTargets = questionArea.querySelectorAll('.drop-target');
+            const matchingPairs = questionArea.querySelectorAll('.matching-pair');
+            const reorderAnswerArea = questionArea.querySelector('#reorder-answer-area');
+            // --- Drag in sentence ---
+if (parsed.type && /drag.?in.?sentence/i.test(parsed.type)) {
+  const blanks = Array.from(document.querySelectorAll('.drop-target'));
+
+  // user chọn gì
+  const user = blanks
+    .map(b => (b.querySelector('.drag-word')?.dataset.word || '').trim().toLowerCase());
+
+  // chuẩn hoá đáp án đúng: nhận array HOẶC string "a,b,c"
+  let correctRaw = [];
+  if (Array.isArray(parsed.answer)) correctRaw = parsed.answer;
+  else if (Array.isArray(q.answer)) correctRaw = q.answer;
+  else if (typeof q.answer === 'string') correctRaw = q.answer.split(',');
+  else if (typeof parsed.correct === 'string') correctRaw = parsed.correct.split(',');
+  else correctRaw = parsed.correct || [];
+
+  const correct = correctRaw.map(s => String(s).trim().toLowerCase());
+
+  const ok = user.length === correct.length && user.every((w, i) => w === correct[i]);
+  return showFeedback(ok, ok ? '' : (parsed.explain || ''), { parsed, userAnswer: user });
+}
+
+
+// --- Reorder sentence ---
+if (parsed.type && /reorder.?sentence/i.test(parsed.type)) {
+  const user = Array.from(document.querySelectorAll('#reorder-answer-area .reorder-word'))
+    .map(x => (x.dataset.word || '').trim().toLowerCase());
+
+  let correctRaw = [];
+  if (Array.isArray(parsed.answer)) correctRaw = parsed.answer;
+  else if (Array.isArray(q.answer)) correctRaw = q.answer;
+  else if (typeof q.answer === 'string') correctRaw = q.answer.split(',');
+  else if (typeof parsed.correct === 'string') correctRaw = parsed.correct.split(',');
+  else correctRaw = parsed.correct || [];
+
+  const correct = correctRaw.map(s => String(s).trim().toLowerCase());
+
+  const ok = user.length === correct.length && user.every((w, i) => w === correct[i]);
+  return showFeedback(ok, ok ? '' : (parsed.explain || ''), { parsed, userAnswer: user });
+}
+
+
+            if (fillBlankInputs.length > 0) {
+                const userAnswers = Array.from(fillBlankInputs).map(input => input.value.trim().toLowerCase());
+                const correctAnswers = correctAnswer.split(',').map(ans => ans.trim().toLowerCase());
+                if (userAnswers.length === correctAnswers.length && userAnswers.every((val, index) => val === correctAnswers[index])) {
+                    isCorrect = true;
+                }
+            } else if (singleChoiceSelected) {
+                if (singleChoiceSelected.dataset.value === correctAnswer) {
+                    isCorrect = true;
+                }
+            } else if (dropTargets.length > 0) {
+                const userAnswers = Array.from(dropTargets).map(target => target.children[0] ? target.children[0].textContent.trim().toLowerCase() : "");
+                const correctAnswers = correctAnswer.split(',').map(ans => ans.trim().toLowerCase());
+                if (userAnswers.length === correctAnswers.length && userAnswers.every((val, index) => val === correctAnswers[index])) {
+                    isCorrect = true;
+                }
+            } else if (matchingPairs.length > 0) {
+                isCorrect = true;
+            } else if (reorderAnswerArea) {
+                const userAnswer = Array.from(reorderAnswerArea.children).map(word => word.textContent.trim()).join(' ');
+                if (userAnswer.toLowerCase() === correctAnswer.toLowerCase()) {
+                    isCorrect = true;
+                }
+            }
+const explainText = parsed.explain || '';
+
+            if (isCorrect) {
+                playAudio('correct_answer');
+                showFeedback(true, explainText);
+                onFeedbackContinue = () => {
+  if (isRetrying) {
+    // xoá câu vừa làm xong
+    wrongAnswers.splice(currentScreenIndex, 1);
+
+    if (currentScreenIndex >= wrongAnswers.length) {
+      // ✅ Hết câu để review
+      isRetrying = false;
+      completeStage();   // sang màn rewards
+    } else {
+      // Vẫn còn câu → render tiếp
+      displayCurrentScreen();
+    }
+  } else {
+    handleContinue();
+  }
+};
+
+            } else {
+   playAudio('wrong_answer');
+   showFeedback(false, explainText);
+   onFeedbackContinue = () => {
+     if (isRetrying) {
+       // Đang ở chế độ làm lại thì ở nguyên câu này
+     } else {
+       const q = getActiveQuestion();     // ✅ lấy đúng câu đang làm
+       if (q) wrongAnswers.push(q);       // ✅ push q, không phải screenData
+       handleContinue();
+     }
+   };
+ }
+        }
+
+        function handleContinue() {
+            // This function now only handles the main flow (not retries)
+            currentScreenIndex++;
+            if (currentScreenIndex >= currentStageData.length) {
+                // End of normal conversation
+                if (wrongAnswers.length > 0) {
+                    retryWrongAnswers();
+                } else {
+                    completeStage();
+                }
+            } else {
+                displayCurrentScreen();
+            }
+        }
+
+        function retryWrongAnswers() {
+  isRetrying = true;
+  currentScreenIndex = 0;
+
+  // hiện popup thông báo & chỉ bắt đầu khi user bấm Start
+  showRetryPopup(wrongAnswers.length, () => {
+    // Khi user bấm Start trên popup
+    showScreen('B');          // giống lúc render câu hỏi bình thường
+    displayCurrentScreen();   // vẽ lại câu đầu tiên trong wrongAnswers
+  });
+}
+
+
+
+        function completeStage() {
+  const stageNumber = isReviewMode ? reviewStageNumber : gameState.currentStage;
+
+  // ⛳ REVIEW MODE: không cộng coin/xp, không mở rewards
+  if (isReviewMode) {
+    isReviewMode = false;
+    reviewStageNumber = null;
+    showScreen('A');
+    // đưa camera về stage hiện tại của hành trình
+    focusOnStage(gameState.currentStage);
+    // hiện nút Start cho stage hiện tại (nếu đang đứng đúng vị trí)
+    arriveAtStage(); // dùng hàm sẵn có để mở Start & highlight
+    return;
+  }
+
+  const isVip = [4, 7, 9].includes(stageNumber);
+  const questionsInStage = currentStageData.filter(s => s.answer !== 'no-question').length;
+
+  const coinsPerQ = isVip ? 50 : 20;
+  const xpPerQ    = isVip ? 100 : 50;
+
+  const coinsEarned = questionsInStage * coinsPerQ;
+  const xpEarned    = questionsInStage * xpPerQ;
+
+  gameState.totalCoins += coinsEarned;
+  gameState.totalXp    += xpEarned;
+
+  playAudio('stage_complete');
+  showScreenD(coinsEarned, xpEarned);
+}
+
+
+        function updateProgressBar() {
+            if (isRetrying) {
+                document.getElementById('progress-bar').style.width = `100%`;
+                return;
+            }
+            const totalScreens = currentStageData.length;
+            const progress = ((currentScreenIndex + 1) / totalScreens) * 100;
+            document.getElementById('progress-bar').style.width = `${progress}%`;
+        }
+
+       function showFeedback(isCorrect, explainText = '') {
+  const popup = document.getElementById('feedback-popup');
+  const textEl = document.getElementById('feedback-text');
+  const expEl  = document.getElementById('feedback-explain');
+
+  // ✅ Ẩn/khóa action buttons khi popup bật
+  const submitBtn   = document.getElementById('submit-btn');
+  const continueBtn = document.getElementById('continue-btn');
+  submitBtn.disabled = true;
+  continueBtn.disabled = true;
+  submitBtn.style.display   = 'none';
+  continueBtn.style.display = 'none';
+
+  // Nếu đang ở chế độ review (isRetrying) và trả lời sai → sau khi đóng popup vẫn ở lại câu hỏi → cần hiện lại Submit
+  window.__SHOW_SUBMIT_ON_FEEDBACK_CLOSE__ = (!isCorrect && isRetrying) ? true : false;
+
+  // set trạng thái + nội dung
+  popup.className = 'feedback-popup';
+  popup.classList.add(isCorrect ? 'correct' : 'incorrect');
+  textEl.textContent = isCorrect ? 'Correct!' : (isRetrying ? 'Incorrect. Please try again.' : 'Incorrect. We will review this later.');
+  expEl.textContent  = explainText || '';
+
+  // ✅ bật popup (có pointer-events)
+  popup.classList.add('show');
+}
+
+
+
+        // --- 4. POPUP SCREENS (C & D) LOGIC ---
+        
+        function showScreenC(newRank) {
+            playAudio('level_up');
+            document.getElementById('level-up-text').innerHTML = `You've been promoted to<br><b>${newRank}</b>`;
+            showScreen('C');
+        }
+
+        function showScreenD(coins, xp) {
+            document.getElementById('reward-coins').textContent = `+${coins}`;
+            document.getElementById('reward-xp').textContent = `+${xp}`;
+            showScreen('D');
+        }
+        function showScreenE() {
+  const coinsEl = document.getElementById('final-coins');
+  const xpEl    = document.getElementById('final-xp');
+  if (coinsEl) coinsEl.textContent = gameState.totalCoins;
+  if (xpEl)    xpEl.textContent    = gameState.totalXp;
+  showScreen('E');
+}
+
+        function proceedToNextStage() {
+  const previousStage = gameState.currentStage;
+
+  // đánh dấu & hiện product
+  markStageCompleted(previousStage);
+  revealProduct(previousStage);
+
+  // tăng stage trước để UI map biết “đi tiếp” sau popup
+  gameState.currentStage++;
+  updateUI();
+
+  const rankByMilestone = {
+    4: 'Senior Designer',
+    7: 'Project Manager'   // ✅ đúng theo yêu cầu
+  };
+
+  const isMilestone = [4, 7, 9].includes(previousStage);
+
+  if (isMilestone) {
+    showScreen('A');
+    moveToChestOfStage(previousStage, () => {
+      // Stage 9: kết thúc game → KHÔNG promotion
+      if (previousStage === 9) {
+        showScreenE();
+   // Game Complete
+        return;
+      }
+
+      // Stage 4 & 7: promotion
+      const newRank = rankByMilestone[previousStage];
+      if (newRank) {
+        gameState.rank = newRank;
+        updateUI();
+
+        // cập nhật nội dung popup C mỗi lần mở
+        const elRank = document.getElementById('promotion-rank');
+        const elTitle = document.querySelector('#screen-C .popup-title');
+        const elSub = document.querySelector('#screen-C .popup-subtitle');
+        if (elRank) elRank.textContent = newRank;
+        if (elTitle) elTitle.textContent = 'Promotion Unlocked!';
+        if (elSub) elSub.textContent = `You have been promoted to ${newRank}!`;
+
+        showScreen('C');
+      } else {
+        // fallback an toàn
+        showScreen('A');
+        moveToNextStage();
+      }
+    });
+  } else {
+    showScreen('A');
+    moveToNextStage();
+  }
+}
+
+
+
+
+        document.getElementById('stage-complete-continue-btn').addEventListener('click', proceedToNextStage);
+        
+        const promoBtn = document.getElementById('promotion-continue');
+if (promoBtn && !promoBtn._wired) {
+  promoBtn._wired = true;
+  promoBtn.addEventListener('click', () => {
+    updateUI();
+    showScreen('A');
+    moveToNextStage();
+  });
+}
+        // --- 5. UTILITY FUNCTIONS ---
+
+        function showScreen(screenId) {
+  Object.values(screens).forEach(s => s && s.classList.remove('active'));
+  const el = screens[screenId];
+  if (!el) {
+    console.warn('Unknown screen:', screenId);
+    return;
+  }
+  el.classList.add('active');
+}
+
+        function debugLogAudio(fileName) {
+  console.log(`Playing audio: assets/audio/${fileName}.mp3`);
+}
+// Căn camera (dịch .path-container) để stage nằm giữa khung nhìn
+// Căn camera: cuộn #map-content để stage nằm giữa
+function focusOnStage(stage) {
+  const mapContentEl = document.getElementById('map-content');
+  const container    = document.querySelector('.path-container');
+  const y            = gameState.stagePositions[stage] || 0;
+  const viewH        = mapContentEl.clientHeight;
+  const totalH       = container.offsetHeight;
+
+  // Muốn điểm dừng ở giữa viewport dọc
+  let target = y - (viewH / 2);
+  // kẹp trong biên
+  target = Math.max(0, Math.min(target, totalH - viewH));
+
+  mapContentEl.scrollTo({ top: target, behavior: 'smooth' });
+}
+
+
+
+        
+        document.getElementById('submit-btn').addEventListener('click', handleSubmit);
+        document.getElementById('continue-btn').addEventListener('click', handleContinue);
+
+        // --- 6. INITIALIZATION ---
+
+        window.onload = async () => {
+  try {
+    await loadDictionariesFromCSVs(); // nạp & gộp từ điển + audio override
+  } catch (e) {
+    console.warn('Dictionary load failed, continue with empty dictionary.', e);
+  }
+  setupMap(); // chỉ gọi sau khi đã nạp từ điển
+  requestAnimationFrame(() => focusOnStage(gameState.currentStage));
+};
+document.addEventListener('DOMContentLoaded', () => {
+  const scrollHint = document.querySelector('.scroll-hint');
+  const submitBtn  = document.getElementById('submit-btn');
+
+  if (!scrollHint || !submitBtn) return; // nếu chưa có thì thôi
+
+  function checkScroll() {
+    const submitRect = submitBtn.getBoundingClientRect();
+    const windowHeight = window.innerHeight;
+
+    // Nếu nút Submit đã lọt vào trong khung nhìn => ẩn mũi tên
+    if (submitRect.top < windowHeight - 40) {
+      scrollHint.style.display = 'none';
+    } else {
+      scrollHint.style.display = 'block';
+    }
+  }
+
+  // Kiểm tra khi load và khi scroll
+  checkScroll();
+  window.addEventListener('scroll', checkScroll, { passive: true });
+});
+
+// đặt gần đầu file cùng nhóm hằng số
+const QUESTION_MARKER_RE = /\[(Single-choice question|Fill|Matching|Reorder sentence|Drag in sentence)\]/i;
+
+function splitDialogueAndQ(raw) {
+  const s = String(raw || '');
+  const idx = s.search(QUESTION_MARKER_RE);
+  if (idx < 0) return { dialogue: s.trim(), qblock: null, qtype: null };
+
+  // thoại là phần trước marker, qblock là từ marker tới hết
+  const dialogue = s.slice(0, idx).trim();
+  const qblock   = s.slice(idx).trim();
+
+  const qtypeMatch = qblock.match(QUESTION_MARKER_RE);
+  const qtype = qtypeMatch ? qtypeMatch[1].toLowerCase() : null;
+
+  return { dialogue, qblock, qtype };
+}
+
+
+// Rút (instruction), (explain), (image: KEY)
+function extractMeta(block) {
+  const pick = (re) => {
+    const m = block.match(re);
+    return m ? m[1].trim() : "";
+  };
+  const instruction = pick(/\(instruction:\s*([^)]*?)\s*\)/i);
+  const explain     = pick(/\(explain:\s*([^)]*?)\s*\)/i);
+
+  // có thể có nhiều (image: ...)
+  const images = [];
+  const imgRe = /\(image:\s*([^)]+?)\s*\)/ig;
+  let im;
+  while ((im = imgRe.exec(block))) images.push(im[1].trim());
+
+  return { instruction, explain, images };
+}
+
+
+function renderQuestion(parsed) {
+  const qa = document.getElementById('question-area');
+  qa.style.display = '';
+  qa.innerHTML = '';
+
+  // instruction
+  if (parsed.instruction) {
+    const ins = document.createElement('div');
+    ins.className = 'instruction-banner';
+    ins.textContent = parsed.instruction;
+    qa.appendChild(ins);
+  }
+// sau khi instruction
+const scroller = document.createElement('div');
+scroller.className = 'question-scroll';
+qa.appendChild(scroller);
+
+// ảnh chung
+if (parsed.image) {
+  const imgWrap = document.createElement('div');
+  imgWrap.className = 'question-image';
+  imgWrap.innerHTML = `<img alt="" src="assets/images/${parsed.image}.png"
+                            onerror="this.src='assets/images/placeholder.png'">`;
+  scroller.appendChild(imgWrap);   // trước đây là qa.appendChild(...)
+}
+
+// câu hỏi
+const stem = document.createElement('div');
+const isFill = parsed.type && /fill/i.test(parsed.type);
+stem.className = 'question-text';
+if (isFill) {
+  const html = (parsed.questionText || parsed.stem || '').replace(/_{3,}/g, () =>
+    `<input type="text" class="fill-blank-input" />`
+  );
+  stem.innerHTML = html;
+} else {
+  stem.textContent = parsed.questionText || parsed.stem || '';
+}
+scroller.appendChild(stem);        // trước đây là qa.appendChild(...)
+// ... sau scroller.appendChild(stem);
+// === DRAG IN SENTENCE ===
+if (parsed.type && /drag.?in.?sentence/i.test(parsed.type) && parsed.words && parsed.words.length) {
+  // 1) biến ___ thành drop-target
+  const html = (parsed.questionText || parsed.stem || '').replace(/_{3,}/g, () =>
+    `<span class="drop-target" data-blank></span>`
+  );
+  stem.innerHTML = html; // ghi đè lại stem
+
+  // 2) word bank
+  const bank = document.createElement('div');
+  bank.id = 'drag-word-bank';
+  bank.className = 'word-bank';
+
+  // xáo trộn nhẹ
+  const pool = [...parsed.words].sort(() => Math.random() - 0.5);
+  pool.forEach((w, i) => {
+    const chip = document.createElement('div');
+    chip.className = 'drag-word';
+    chip.textContent = w;
+    chip.draggable = true;
+    chip.dataset.word = w;
+    bank.appendChild(chip);
+  });
+
+  scroller.appendChild(bank);
+
+  // hiện Submit
+  document.getElementById('submit-btn').style.display = 'block';
+  document.getElementById('continue-btn').style.display = 'none';
+}
+
+// === REORDER SENTENCE ===
+if (parsed.type && /reorder.?sentence/i.test(parsed.type) && parsed.words && parsed.words.length) {
+  // 1) vùng câu trả lời (trống)
+  const ans = document.createElement('div');
+  ans.id = 'reorder-answer-area';
+
+  // 2) ngân hàng từ (đã xáo trộn)
+  const bank = document.createElement('div');
+  bank.id = 'reorder-word-bank-area';
+
+  const pool = [...parsed.words].sort(() => Math.random() - 0.5);
+  pool.forEach(w => {
+    const chip = document.createElement('div');
+    chip.className = 'reorder-word';
+    chip.textContent = w;
+    chip.dataset.word = w;
+    bank.appendChild(chip);
+  });
+
+  scroller.appendChild(ans);
+  scroller.appendChild(bank);
+
+  // hiện Submit
+  document.getElementById('submit-btn').style.display = 'block';
+  document.getElementById('continue-btn').style.display = 'none';
+}
+
+// === MATCHING UI ===
+if (parsed.type && /matching/i.test(parsed.type)) {
+  // 1) Chuẩn hoá dữ liệu: ưu tiên parsed.pairs (nếu parser đã tạo sẵn),
+  //    còn không thì tự tách từ parsed.options dạng "left -> right".
+  let pairs = Array.isArray(parsed.pairs) ? parsed.pairs : [];
+  if (!pairs.length && Array.isArray(parsed.options)) {
+    pairs = parsed.options.map((opt, i) => {
+      const [lRaw, rRaw] = String(opt.text || '').split('->').map(s => s.trim());
+      const am = rRaw && rRaw.match(/^\(audio:\s*([^)]+)\)$/i);
+      return {
+        id: String(i + 1),
+        left: lRaw || '',
+        rightType: am ? 'audio' : 'text',
+        rightVal: am ? am[1].trim() : (rRaw || '')
+      };
+    }).filter(p => p.left && (p.rightVal || p.rightType === 'audio'));
+  }
+
+  if (pairs.length) {
+    const wrap = document.createElement('div');
+    wrap.className = 'matching-container';
+
+    const colL = document.createElement('div');
+    colL.className = 'matching-column';
+    colL.dataset.side = 'left';
+
+    const colR = document.createElement('div');
+    colR.className = 'matching-column';
+    colR.dataset.side = 'right';
+
+    // Trái: giữ nguyên thứ tự
+pairs.forEach((p, i) => {
+  const item = document.createElement('div');
+  item.className = 'matching-pair';
+  item.dataset.pairId = String(i + 1);
+
+  // ✅ parse (image: …) / (audio: …) / text → HTML đúng
+  const leftPiece = parsePiece(p.left);
+  item.innerHTML = pieceToHTML(leftPiece);
+
+  colL.appendChild(item);
+});
+
+
+    // Phải: xáo trộn, và NẾU audio thì chỉ hiện icon loa
+    const shuffled = [...pairs].sort(() => Math.random() - 0.5);
+    shuffled.forEach((p, idx) => {
+      const item = document.createElement('div');
+      item.className = 'matching-pair';
+      // map về id của cột trái
+      const leftIdx = pairs.findIndex(x => x.left === p.left);
+      item.dataset.pairId = String(leftIdx + 1);
+
+      if (p.rightType === 'audio') {
+        // ✅ chỉ icon loa, KHÔNG hiện "(audio: ...)"
+        item.innerHTML =
+          `<button class="match-audio" data-audio="${p.rightVal}" title="Play audio">🔊</button>`;
+      } else {
+        item.innerHTML = `<div class="match-text">${p.rightVal}</div>`;
+      }
+      colR.appendChild(item);
+    });
+
+    wrap.appendChild(colL);
+    wrap.appendChild(colR);
+    scroller.appendChild(wrap);
+
+    // Ẩn submit/continue cho matching; sẽ hiện khi ghép xong
+    const submitBtn = document.getElementById('submit-btn');
+    const continueBtn = document.getElementById('continue-btn');
+    if (submitBtn) submitBtn.style.display = 'none';
+    if (continueBtn) continueBtn.style.display = 'none';
+  }
+}
+
+
+
+  // options
+  if (parsed.options && parsed.options.length) {
+    const hasImageOption = parsed.options.some(o => o.imageKey);
+  const list = document.createElement('div');
+  list.className = 'options-container';
+
+
+  parsed.options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.dataset.value = opt.id;
+
+      if (opt.imageKey) {
+        btn.classList.add('answer-option');
+   btn.innerHTML = `
+     <img alt="${opt.id}"
+          src="assets/images/${opt.imageKey}.png"
+          onerror="this.src='assets/images/placeholder.png'">
+   `;
+      } else {
+        btn.textContent = opt.text;
+      }
+
+      btn.addEventListener('click', () => {
+        // toggle chọn 1 option
+        list.querySelectorAll('.option-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        // lưu lựa chọn hiện tại (phục vụ handleSubmit)
+        window.__CURRENT_SELECTED_OPTION__ = opt.id;
+      });
+
+      list.appendChild(btn);
+    });
+     scroller.appendChild(list);
+
+    // đảm bảo nút Submit hiện (trừ khi bạn muốn ẩn cho Matching)
+    const submitBtn = document.getElementById('submit-btn');
+    submitBtn.style.display = 'block';
+    document.getElementById('continue-btn').style.display = 'none';
+  }
+}
+
+
+function buildQuestionUI(screenData) {
+  // 1) cắt thoại và khối hỏi
+  const { dialogue, qblock, qtype } = splitDialogueAndQ(screenData.content);
+
+  // (nếu bạn có nơi render “thoại” ở khung chat, dùng biến 'dialogue' đó)
+  // ví dụ: renderDialogue(dialogue);
+
+  if (!qblock) {
+    // Không có câu hỏi -> ẩn khu vực hỏi
+    document.getElementById('question-area').style.display = 'none';
+    return;
+  }
+
+  // 2) rút meta + nội dung hỏi
+  const meta = extractMeta(qblock);
+  const body = parseQuestionBlock(qblock);
+
+  // 3) render UI
+  const qa = document.getElementById('question-area');
+qa.style.display = '';
+
+const t = (qtype || '').toLowerCase(); // ngay trước qa.innerHTML
+const qTextHtml = t.includes('fill') ? '' : `<div class="question-text">${body.questionText}</div>`;
+
+qa.innerHTML = `
+  ${meta.instruction ? `<div class="question-instruction">${meta.instruction}</div>` : ''}
+  <div class="question-scroll">
+    ${meta.images.map(k => imgTagFromKey(k, 'question-image')).join('')}
+    ${qTextHtml}
+    ${renderQuestionOptions(qtype, body, meta)}
+  </div>
+`;
+
+// Sau khi qa.innerHTML được set
+if ((qtype || '').toLowerCase().includes('matching')) {
+  wireMatching();
+}
+
+
+  // Lưu explain để show khi đúng/sai
+  window.__CURRENT_PARSED_QUESTION__ = { explain: meta.explain || '' };
+}
+
+// Helper render theo loại
+function renderQuestionOptions(qtype, body, meta) {
+  const t = (qtype || '').toLowerCase();
+
+  if (t.includes('single-choice')) {
+    return `
+      <div class="options-container">
+        ${body.options.map(o => {
+          // Nếu lựa chọn có ảnh "(image: KEY)" -> đổi sang <img>
+          const m = o.text.match(/^\(image:\s*([^)]+)\)$/i);
+          if (m) {
+            return `<button class="option-btn answer-option" data-value="${o.key}">
+              ${imgTagFromKey(m[1], 'question-image', o.key)}
+            </button>`;
+          }
+          return `<button class="option-btn" data-value="${o.key}">${o.text}</button>`;
+        }).join('')}
+      </div>`;
+  }
+
+  if (t.includes('fill')) {
+    // tạo các ô trống từ chuỗi ___
+    const html = body.questionText.replace(/_{3,}/g, () =>
+      `<input type="text" class="fill-blank-input" />`
+    );
+    return `<div class="question-text">${html}</div>`;
+  }
+
+  if (t.includes('matching')) {
+    // … (giữ cách render matching hiện có của bạn)
+    return buildMatchingFromOptions(body.options, meta);
+  }
+
+  if (t.includes('drag in sentence')) {
+  // đếm số blank (___) và thay bằng drop-target inline
+  let blankIdx = 0;
+  const inline = body.questionText.replace(/_{3,}/g, () => {
+    blankIdx++; 
+    return `<span class="drop-target" data-blank="${blankIdx}"></span>`;
+  });
+  return `
+    <div class="question-text">${inline}</div>
+    <div class="word-bank">
+      ${body.words.map(w => `<span class="drag-word" draggable="true">${w}</span>`).join('')}
+    </div>
+  `;
+}
+
+
+
+  if (t.includes('reorder')) {
+    return `
+      <div id="reorder-answer-area"></div>
+      <div id="reorder-word-bank-area">
+        ${body.words.map(w=>`<span class="reorder-word">${w}</span>`).join('')}
+      </div>`;
+  }
+
+  // fallback
+  return '';
+}
+
+document.getElementById('question-area').addEventListener('click', (e) => {
+  const btn = e.target.closest('.option-btn');
+  if (!btn) return;
+  document.querySelectorAll('.option-btn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected');
+});
+// Play audio in Matching (button .match-audio)
+document.getElementById('question-area').addEventListener('click', (e) => {
+  const btn = e.target.closest('.match-audio');
+  if (!btn) return;
+  const key = btn.dataset.audio;
+  if (key) { playAudioByKey(key).catch(console.warn); }
+});
+
+
+// Thay thế hàm stripParenTags bạn đang dùng bằng phiên bản an toàn này:
+function stripParenTags(line) {
+  return String(line).replace(
+    /\s*\((?:audio|image|instruction|explain)\s*:\s*[^)]+\)\s*/gi,
+    ' '
+  ).trim();
+}
+
+// (Giữ nguyên nếu bạn có stripSpeakerPrefix; nếu chưa có, có thể đơn giản là:)
+function stripSpeakerPrefix(s) {
+  // Bỏ C1.2: / D1.2: ở đầu dòng nếu vô tình dính vào
+  return String(s).replace(/^[CD]\d+\.\d+:\s*/i, '').trim();
+}
+
+
+function parseQuestionBlock(content, correctAnswer) {
+  const { qblock, qtype } = splitDialogueAndQ(content || '');
+  if (!qblock) return null;
+
+  // lấy (instruction: …), (explain: …), (image: KEY) ở dòng tiêu đề
+  const headLine = qblock.split('\n')[0];
+  const getTag = (name) => {
+    const m = headLine.match(new RegExp(`\\(${name}:\\s*([^\\)]+)\\)`, 'i'));
+    return m ? m[1].trim() : '';
+  };
+
+  const instruction = getTag('instruction');
+  const explain     = getTag('explain');
+  const imageKey    = getTag('image');
+
+  // Bỏ marker + (instruction|explain|image) để lấy phần text câu hỏi trên dòng đầu
+  const headQuestion = headLine
+    .replace(/\[(?:Single-choice question|Fill|Matching|Reorder sentence|Drag in sentence)\]/i, '')
+    .replace(/\((?:instruction|explain|image)\s*:\s*[^)]+\)/gi, '')
+    .trim();
+
+  const restLines = qblock.split('\n').slice(1).map(s => s.trim()).filter(Boolean);
+  const qtypeLower = (qtype || '').toLowerCase();
+
+  // === MATCHING: “left -> right” (right có thể là (audio: KEY) hoặc text) ===
+  if (qtypeLower.includes('matching')) {
+    const pairs = [];
+    const pairRe = /^(.+?)\s*->\s*(.+)$/;               // tách trái/phải
+    const audioRe = /^\(audio:\s*([^)]+)\)$/i;          // nhận diện (audio: KEY)
+    for (const line of restLines) {
+      const m = line.match(pairRe);
+      if (!m) continue;
+      const left  = m[1].trim();
+      const right = m[2].trim();
+      const am = right.match(audioRe);
+      if (am) {
+        pairs.push({ id: String(pairs.length + 1), left, rightType: 'audio', rightVal: am[1].trim() });
+      } else {
+        pairs.push({ id: String(pairs.length + 1), left, rightType: 'text',  rightVal: right });
+      }
+    }
+    return {
+      type: 'matching',
+      instruction,
+      explain,
+      image: imageKey || '',
+      questionText: headQuestion,
+      pairs,
+      answer: (correctAnswer || '').trim()
+    };
+  }
+
+    // === CÁC LOẠI KHÁC (Single/Fill/Drag/Reorder) ===
+  const opts = [];
+  const optRe = /^OPT\s*(\d+)\s*:\s*(.+)$/i;
+  const wordsLineRe = /^WORDS:\s*(.+)$/i;
+
+  const questionTextParts = [];
+  if (headQuestion) questionTextParts.push(headQuestion);
+
+  // thu thập words nếu có
+  let words = [];
+for (const line of restLines) {
+  // 1) Bắt các lựa chọn OPTx
+  const mOpt = line.match(optRe);
+  if (mOpt) {
+    const idx = mOpt[1].trim();
+    const raw = mOpt[2].trim();
+
+    // Nếu OPT là ảnh: "(image: KEY)"
+    const imgM = raw.match(/^\(image:\s*([^)]+)\)$/i);
+    const imageKey = imgM ? imgM[1].trim() : null;
+
+    opts.push({
+      id: `OPT${idx}`,
+      text: raw,        // vẫn giữ text gốc để render fallback
+      imageKey         // nếu có ảnh, render <img>; nếu null -> render text
+    });
+    continue; // ❗ KHÔNG đưa dòng OPT vào phần text của câu hỏi
+  }
+
+  // 2) Bắt WORDS: a,b,c (drag/reorder)
+  const mWords = line.match(wordsLineRe);
+  if (mWords) {
+    words = mWords[1].split(',').map(s => s.trim()).filter(Boolean);
+    continue; // ❗ KHÔNG đưa dòng WORDS vào phần text
+  }
+
+  // 3) Còn lại là phần text bổ sung (nếu có)
+  questionTextParts.push(line);
+}
+
+
+  const questionText = questionTextParts.join(' ').replace(/\s+/g, ' ').trim();
+
+  return {
+    type: (qtype || '').includes('single') ? 'single' : qtype, // giữ nguyên tên loại
+    instruction,
+    explain,
+    image: imageKey || '',
+    questionText,   // ví dụ: "A ___ has six ___, eight ___, and twelve ___." (vẫn giữ ___)
+    options: opts,  // chỉ có với single-choice
+    words,          // ✅ dùng cho Drag/Reorder
+    answer: (correctAnswer || '').trim()
+  };
+
+}
+
+// Helpers parse "(audio: KEY)" | "(image: KEY)" | text
+function parsePiece(raw) {
+  const s = String(raw).trim();
+  let m = s.match(/^\(audio:\s*([^)]+)\)$/i);
+  if (m) return { type: 'audio', value: m[1].trim() };
+  m = s.match(/^\(image:\s*([^)]+)\)$/i);
+  if (m) return { type: 'image', value: m[1].trim() };
+  return { type: 'text', value: s };
+}
+function pieceToHTML(p) {
+  if (p.type === 'audio') {
+    // Chỉ icon loa, không text
+    return `<button class="match-audio" data-audio="${p.value}" title="Play audio">🔊</button>`;
+  }
+  if (p.type === 'image') {
+    return `<img class="match-img" src="assets/images/${p.value}.png" onerror="this.src='assets/images/placeholder.png'">`;
+  }
+  return `<div class="match-text">${p.value}</div>`;
+}
+
+function buildMatchingFromOptions(options /* body.options */, meta) {
+  // options[i].text dạng "left -> right"
+  const pairs = [];
+  options.forEach((opt, idx) => {
+    const [lRaw, rRaw] = String(opt.text || '').split('->').map(s => s.trim());
+    if (!lRaw || !rRaw) return;
+    pairs.push({
+      id: 'P' + (idx + 1),
+      left:  parsePiece(lRaw),
+      right: parsePiece(rRaw),
+    });
+  });
+
+  // Trộn ngẫu nhiên cột phải
+  const rightItems = pairs.map(p => ({ id: p.id, piece: p.right }));
+  for (let i = rightItems.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [rightItems[i], rightItems[j]] = [rightItems[j], rightItems[i]];
+  }
+
+  // Lưu đáp án đúng (id/id)
+  window.__MATCHING_ANSWER__ = new Map(pairs.map(p => [p.id, p.id]));
+  window.__MATCHING_PROGRESS__ = new Set();
+
+  // Nút Submit ẩn với matching (chỉ hiện khi hoàn tất)
+  const submitBtn = document.getElementById('submit-btn');
+  const contBtn   = document.getElementById('continue-btn');
+  if (submitBtn) submitBtn.style.display = 'none';
+  if (contBtn)   contBtn.style.display   = 'none';
+
+  const leftCol  = pairs.map(p =>
+    `<div class="matching-pair" data-side="L" data-id="${p.id}">${pieceToHTML(p.left)}</div>`
+  ).join('');
+  const rightCol = rightItems.map(r =>
+    `<div class="matching-pair" data-side="R" data-id="${r.id}">${pieceToHTML(r.piece)}</div>`
+  ).join('');
+
+  // Gắn event bằng wireMatching() sau khi innerHTML được render
+  setTimeout(wireMatching, 0);
+
+  return `
+    <div class="matching-container">
+      <div class="matching-column" id="match-left">${leftCol}</div>
+      <div class="matching-column" id="match-right">${rightCol}</div>
+    </div>
+  `;
+}
+function wireMatching() {
+  const qa = document.getElementById('question-area');
+  if (!qa) return;
+
+  let pendingLeft = null;
+
+  qa.addEventListener('click', (e) => {
+    // 1) Phát audio khi bấm icon loa
+    const audioBtn = e.target.closest('.match-audio');
+    if (audioBtn) {
+      const key = audioBtn.dataset.audio;
+      if (key) { try { playAudio(key); } catch {} }
+      return;
+    }
+
+    // 2) Chọn ô để bắt cặp
+    const cell = e.target.closest('.matching-pair');
+    if (!cell) return;
+
+    if (cell.classList.contains('correct')) return; // đã khoá
+    const side = cell.dataset.side;
+    const id   = cell.dataset.id;
+
+    if (side === 'L') {
+      // toggle chọn bên trái
+      if (pendingLeft === cell) {
+        cell.classList.remove('selected');
+        pendingLeft = null;
+      } else {
+        qa.querySelectorAll('.matching-pair[data-side="L"]').forEach(x => x.classList.remove('selected'));
+        cell.classList.add('selected');
+        pendingLeft = cell;
+      }
+      return;
+    }
+
+    if (side === 'R' && pendingLeft) {
+      const leftId = pendingLeft.dataset.id;
+      const rightId = id;
+
+      // đúng cặp?
+      const ok = (window.__MATCHING_ANSWER__?.get(leftId) === rightId);
+      if (ok) {
+        pendingLeft.classList.remove('selected');
+        pendingLeft.classList.add('correct');
+        cell.classList.add('correct');
+        window.__MATCHING_PROGRESS__.add(leftId);
+      } else {
+        // hiệu ứng sai (nhẹ)
+        cell.classList.add('incorrect');
+        setTimeout(() => cell.classList.remove('incorrect'), 450);
+      }
+      pendingLeft = null;
+
+      // hoàn tất?
+      const total = window.__MATCHING_ANSWER__ ? window.__MATCHING_ANSWER__.size : 0;
+      if (window.__MATCHING_PROGRESS__ && window.__MATCHING_PROGRESS__.size === total) {
+        // hiện nút Continue
+        const contBtn = document.getElementById('continue-btn');
+        if (contBtn) {
+          contBtn.style.display = 'block';
+          // tuỳ flow của bạn, có thể auto gọi handleCorrect() ở đây
+        }
+      }
+    }
+  }, { passive: true });
+}
+
+const gameCompleteBtn = document.getElementById('game-complete-btn');
+if (gameCompleteBtn && !gameCompleteBtn._wired) {
+  gameCompleteBtn._wired = true;
+  gameCompleteBtn.addEventListener('click', () => {
+    showScreen('A');
+    focusOnStage(9);   // cuộn về stage cuối
+    arriveAtStage();   // hiện lại nút Start nếu cần
+  });
+}
+
+
+    </script>
+</body>
+</html>
